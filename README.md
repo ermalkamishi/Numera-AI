@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Numera AI Automations — Demo
 
-## Getting Started
+Demo website for two AI automations on top of [Numera](https://numera.mk):
 
-First, run the development server:
+- **AI Invoice Draft** (`/invoices/ai`) — upload a PDF, dictate or type an invoice; the AI returns a
+  draft you edit and approve; approval creates a draft invoice in Numera.
+- **Stock & Supplier Recommendations** (`/stock/recommendations`) — last month's top sellers, what to
+  restock and the best supplier by price, delivery and reliability.
+
+The AI logic runs in **n8n**; this app is the UI plus a thin backend (Next.js Route Handlers in
+`app/api`) that keeps the Numera token on the server.
+
+## Setup
 
 ```bash
+npm install
+cp .env.example .env.local   # then fill in the values — never commit .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| variable                  | purpose                                             |
+| ------------------------- | --------------------------------------------------- |
+| `NUMERA_API_URL`          | Numera API base URL                                 |
+| `NUMERA_API_TOKEN`        | Numera bearer token (server-side only)              |
+| `N8N_INVOICE_WEBHOOK_URL` | n8n webhook for invoice extraction                  |
+| `N8N_STOCK_WEBHOOK_URL`   | n8n webhook for stock & supplier recommendations    |
+| `N8N_WEBHOOK_SECRET`      | optional, sent as `X-Webhook-Secret`                |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Numera data for the stock page
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run sync:numera
+```
 
-## Learn More
+Downloads sales invoices, credit notes, goods receipts and purchase orders into
+`.data/numera-snapshot.json` (gitignored). Numera returns document lines one document at a time and
+allows 60 requests/minute, so the first run takes a few minutes; re-runs only fetch changed documents.
+Run it again whenever you want fresh numbers.
 
-To learn more about Next.js, take a look at the following resources:
+Because the API has no stock levels, **stock is estimated** as goods received − sold + returns.
+Supplier scores: price (unit price vs the cheapest supplier of the same item), delivery (purchase order →
+goods receipt lead time) and reliability (on-time against the requested date, and received vs ordered).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Prices on invoices
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The API key has no `price-override` scope, so prices and VAT always come from Numera. AI drafts are
+aligned to Numera's item prices before you review them, the price/VAT fields are locked, and Numera
+prices the lines itself when the draft is created.
 
-## Deploy on Vercel
+### Fallbacks
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Any variable left empty falls back to built-in demo data, so the site always works. The pages show a
+**Demo data** / **Live data** badge. `GET /api/status` reports what is configured (no secrets).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The request/response shapes n8n must follow are in [docs/n8n-contract.md](docs/n8n-contract.md).
+
+## Structure
+
+- `app/api/invoice/extract` — forwards PDF/audio/text to n8n, returns a `DraftInvoice`
+- `app/api/invoice/approve` — creates the draft invoice in Numera
+- `app/api/stock/recommendations?period=last_month|3m|12m` — n8n workflow → Numera snapshot → demo data
+- `lib/stockAnalysis.ts` — stock estimate, top sellers, restock and supplier scoring
+- `scripts/sync-numera.mjs` — Numera snapshot sync (rate-limited, incremental)
+- `lib/numera.ts` — Numera API client (endpoint paths in `NUMERA_ENDPOINTS` to be mapped from the API docs)
+- `lib/types.ts` — shared data contracts · `lib/mock.ts` — demo data
