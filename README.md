@@ -2,10 +2,17 @@
 
 Demo website for two AI automations on top of [Numera](https://numera.mk):
 
-- **AI Invoice Draft** (`/invoices/ai`) — upload a PDF, dictate or type an invoice; the AI returns a
-  draft you edit and approve; approval creates a draft invoice in Numera.
-- **Stock & Supplier Recommendations** (`/stock/recommendations`) — last month's top sellers, what to
-  restock and the best supplier by price, delivery and reliability.
+The automations run inside the normal Numera pages, started by what the user does there:
+
+- **Quotation automation** — **Sales → Quotations** (`/sales/quotations`): a PDF, an Excel/CSV sheet, a pasted
+  email or a voice recording becomes a quotation draft; "Continue to invoice" carries it to Invoicing.
+
+- **Invoice automation** — starts when the user drops a PDF anywhere on the page, dictates or types an
+  invoice; the AI returns a draft to check and approve; approval creates a draft invoice in Numera.
+- **Stock & supplier check** — runs by itself right after an invoice is created: how long the invoiced
+  items last, what to reorder and the best supplier by price, delivery and reliability.
+
+The Invoicing page lists the company's real invoices (from the Numera snapshot) and opens one as an example.
 
 The AI logic runs in **n8n**; this app is the UI plus a thin backend (Next.js Route Handlers in
 `app/api`) that keeps the Numera token on the server.

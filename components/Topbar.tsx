@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { getCompanyName } from "@/lib/dashboard";
 import { Bell, CircleHelp, Grid3x3, LayoutGrid, Maximize, Search, Sun, BarChart2 } from "lucide-react";
 
 export function Topbar() {
@@ -18,11 +21,30 @@ export function Topbar() {
         </span>
         <Sun className="size-[18px]" aria-hidden />
         <Grid3x3 className="size-[18px]" aria-hidden />
-        <div className="flex items-center gap-2.5">
-          <span className="text-sm font-semibold text-gray-800">Demo Client</span>
-          <span className="grid size-9 place-items-center rounded-full bg-gray-300 text-sm font-semibold text-white">DC</span>
-        </div>
+        <Suspense fallback={<CompanyBadge name="Demo Client" />}>
+          <LiveCompanyBadge />
+        </Suspense>
       </div>
     </header>
+  );
+}
+
+async function LiveCompanyBadge() {
+  await connection();
+  return <CompanyBadge name={(await getCompanyName()) ?? "Demo Client"} />;
+}
+
+function CompanyBadge({ name }: { name: string }) {
+  const initials = name
+    .split(/\s+/)
+    .filter((w) => /^[\p{L}\p{N}]/u.test(w))
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="text-sm font-semibold text-gray-800">{name}</span>
+      <span className="grid size-9 place-items-center rounded-full bg-brand-600 text-sm font-semibold text-white">{initials || "N"}</span>
+    </div>
   );
 }

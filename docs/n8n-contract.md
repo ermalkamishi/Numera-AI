@@ -47,7 +47,24 @@ Numera API spec: [`numera-openapi.json`](numera-openapi.json). Rate limit: 60 re
 
 Approval is done by the website (`POST /api/invoice/approve` → Numera), not by n8n.
 
-## 2. Stock & supplier recommendations — `N8N_STOCK_WEBHOOK_URL`
+## 2. Quotation drafts — `N8N_QUOTATION_WEBHOOK_URL`
+
+Used by **Sales → Quotations**. **Request** `POST multipart/form-data`:
+
+| field    | content                                                                      |
+| -------- | ---------------------------------------------------------------------------- |
+| `source` | `pdf` \| `spreadsheet` \| `email` \| `voice`                                  |
+| `file`   | the PDF, the .xlsx/.xls/.csv, or the audio recording (voice → ElevenLabs)    |
+| `text`   | the pasted email, or the browser's live transcript of a recording            |
+
+**Response**: the same `DraftInvoice` shape as above, where `dueDate` means **valid until**.
+The website creates the quotation in Numera (`POST /sales/quotations`, as a draft) after the user checks it.
+
+Until this webhook is set, the website builds the draft itself: Excel/CSV rows and email/transcript text are
+matched against Numera's customers and items (`lib/quoteParse.ts`, typo-tolerant); PDFs and recordings without
+a transcript return a sample draft.
+
+## 3. Stock & supplier recommendations — `N8N_STOCK_WEBHOOK_URL`
 
 **Request** `POST application/json`: `{ "period": "last_month" | "3m" | "12m" }`
 

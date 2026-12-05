@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import { Sidebar } from "@/components/Sidebar";
 import { Topbar } from "@/components/Topbar";
+import { SplashIntro } from "@/components/SplashIntro";
+import { splashBootScript } from "@/lib/splash";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -14,8 +16,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${inter.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* decides before first paint whether the splash plays (no flash, no replay on refresh) */}
+        <script dangerouslySetInnerHTML={{ __html: splashBootScript }} />
+      </head>
       <body className="flex min-h-full">
+        <SplashIntro />
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />

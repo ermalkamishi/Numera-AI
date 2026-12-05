@@ -24,6 +24,7 @@ const PAGE = 100;
 const KINDS = {
   salesInvoices: { path: "/sales/invoices", skip: ["DRAFT", "CANCELED", "CANCELLED"] },
   salesCreditNotes: { path: "/sales/credit-notes", skip: ["DRAFT", "CANCELED", "CANCELLED"] },
+  salesQuotations: { path: "/sales/quotations", skip: ["CANCELED", "CANCELLED"] },
   goodsReceipts: { path: "/purchases/receipts", skip: ["DRAFT", "CANCELED", "CANCELLED", "REVERSED_TRANSACTION", "PENDING_DELIVERY"] },
   purchaseOrders: { path: "/purchases/orders", skip: ["DRAFT", "CANCELED", "CANCELLED"] },
 };
@@ -82,9 +83,11 @@ try {
 const me = await api("/me");
 console.log(`Company: ${me.data.company.name}`);
 snapshot.company = me.data.company.name;
+snapshot.companyProfile = (await api("/company")).data;
 snapshot.items = await listAll("/items");
 snapshot.suppliers = await listAll("/suppliers");
-console.log(`Items: ${snapshot.items.length}, suppliers: ${snapshot.suppliers.length}`);
+snapshot.customers = await listAll("/customers");
+console.log(`Items: ${snapshot.items.length}, suppliers: ${snapshot.suppliers.length}, customers: ${snapshot.customers.length}`);
 
 let fetched = 0;
 for (const [kind, { path: p, skip }] of Object.entries(KINDS)) {

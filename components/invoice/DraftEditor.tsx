@@ -1,12 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, Check, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, Check, Loader2, Plus, Trash2, X } from "lucide-react";
 import type { ApiMeta, DraftInvoice, InvoiceLine } from "@/lib/types";
 import { ModeBadge } from "@/components/PageHeader";
 import { fmtMoney } from "@/lib/format";
 
 const VAT_RATES = [18, 10, 5, 0];
+
+interface Master {
+  customers: { id: string; code: string; name: string; city?: string; taxId?: string }[];
+  items: { code: string; name: string; unit: string; price: number; vatRate: number }[];
+}
 
 export function DraftEditor({
   initial,
@@ -14,16 +19,46 @@ export function DraftEditor({
   busy,
   onApprove,
   onReject,
+  kind = "invoice",
 }: {
   initial: DraftInvoice;
   meta: ApiMeta;
   busy: boolean;
   onApprove: (draft: DraftInvoice) => void;
   onReject: () => void;
+  kind?: "invoice" | "quotation";
 }) {
+  const L =
+    kind === "quotation"
+      ? { title: "Draft quotation", date: "Quotation date", due: "Valid until", approve: "Create quotation" }
+      : { title: "Draft invoice", date: "Invoice date", due: "Due date", approve: "Approve & create draft" };
   const [draft, setDraft] = useState(initial);
   const locked = Boolean(meta.pricesLocked);
   const lockedTitle = locked ? "Set by Numera's price list" : undefined;
+  const [master, setMaster] = useState<Master | null>(null);
+
+  // Real customers and items from Numera for the pickers (empty when Numera isn't synced).
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/numera/master")
+      .then((r) => r.json())
+      .then((m: Master) => alive && m.customers?.length && setMaster(m))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function pickItem(i: number, code: string) {
+    const item = master?.items.find((it) => it.code === code);
+    if (!item) return;
+    setLine(i, {
+      itemCode: item.code,
+      description: item.name,
+      unit: item.unit,
+      ...(locked || !draft.lines[i].unitPrice ? { unitPrice: item.price, vatRate: item.vatRate } : {}),
+    });
+  }
 
   const setLine = (i: number, patch: Partial<InvoiceLine>) =>
     setDraft((d) => ({ ...d, lines: d.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
@@ -40,8 +75,7 @@ export function DraftEditor({
       <div className="card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-brand-600" />
-            <h2 className="font-semibold text-gray-900">Draft invoice</h2>
+            <h2 className="font-semibold text-gray-900">{L.title}</h2>
             <span className="rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-600">from {draft.source.toUpperCase()}</span>
           </div>
           <ModeBadge mode={meta.mode} note={meta.note} />
@@ -49,17 +83,38 @@ export function DraftEditor({
 
         <div className="grid gap-4 p-5 md:grid-cols-2 lg:grid-cols-4">
           <Field label="Customer" className="md:col-span-2">
-            <input
-              className="input"
-              value={draft.customer.name}
-              onChange={(e) => setDraft({ ...draft, customer: { ...draft.customer, name: e.target.value } })}
-            />
+            {master ? (
+              <select
+                className="input"
+                value={draft.customer.id ?? master.customers.find((c) => c.code && c.code === draft.customer.code)?.id ?? ""}
+                onChange={(e) => {
+                  const c = master.customers.find((x) => x.id === e.target.value);
+                  if (c) setDraft({ ...draft, customer: { id: c.id, code: c.code, name: c.name, city: c.city, taxId: c.taxId } });
+                }}
+              >
+                {!master.customers.some((c) => c.id === draft.customer.id || (c.code && c.code === draft.customer.code)) && (
+                  <option value="">{draft.customer.name} (not found in Numera)</option>
+                )}
+                {master.customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.city ? ` · ${c.city}` : ""}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className="input"
+                value={draft.customer.name}
+                onChange={(e) => setDraft({ ...draft, customer: { ...draft.customer, name: e.target.value } })}
+              />
+            )}
             <span className="mt-1 block text-xs text-gray-500">{draft.customer.code}{draft.customer.city ? ` · ${draft.customer.city}` : ""}</span>
           </Field>
-          <Field label="Invoice date">
+          <Field label={L.date}>
             <input type="date" className="input" value={draft.invoiceDate} onChange={(e) => setDraft({ ...draft, invoiceDate: e.target.value })} />
           </Field>
-          <Field label="Due date">
+          <Field label={L.due}>
             <input type="date" className="input" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} />
           </Field>
         </div>
@@ -81,7 +136,18 @@ export function DraftEditor({
               {draft.lines.map((l, i) => (
                 <tr key={i} className="border-b border-line">
                   <td className="px-5 py-2">
-                    <input className="input py-1.5" value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
+                    {master ? (
+                      <select className="input py-1.5" value={master.items.some((it) => it.code === l.itemCode) ? l.itemCode : ""} onChange={(e) => pickItem(i, e.target.value)}>
+                        {!master.items.some((it) => it.code === l.itemCode) && <option value="">{l.description || "Choose an item"} (not in Numera)</option>}
+                        {master.items.map((it) => (
+                          <option key={it.code} value={it.code}>
+                            {it.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input className="input py-1.5" value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
+                    )}
                     <span className="mt-0.5 block text-xs text-gray-500">{l.itemCode}</span>
                   </td>
                   <td className="px-2 py-2">
@@ -134,7 +200,19 @@ export function DraftEditor({
             onClick={() =>
               setDraft({
                 ...draft,
-                lines: [...draft.lines, { itemCode: "", description: "New item", quantity: 1, unit: "pc", unitPrice: 0, vatRate: 18 }],
+                lines: [
+                  ...draft.lines,
+                  master?.items[0]
+                    ? {
+                        itemCode: master.items[0].code,
+                        description: master.items[0].name,
+                        quantity: 1,
+                        unit: master.items[0].unit,
+                        unitPrice: master.items[0].price,
+                        vatRate: master.items[0].vatRate,
+                      }
+                    : { itemCode: "", description: "New item", quantity: 1, unit: "pc", unitPrice: 0, vatRate: 18 },
+                ],
               })
             }
           >
@@ -183,7 +261,7 @@ export function DraftEditor({
         <div className="flex gap-3">
           <button className="btn btn-primary flex-1" disabled={busy || draft.lines.length === 0} onClick={() => onApprove(draft)}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-            Approve &amp; create draft
+            {L.approve}
           </button>
           <button className="btn btn-ghost" disabled={busy} onClick={onReject}>
             <X className="size-4" /> Discard

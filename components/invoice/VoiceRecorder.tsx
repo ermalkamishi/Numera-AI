@@ -101,7 +101,7 @@ export function VoiceRecorder({ onDone }: { onDone: (audio: Blob, transcript: st
       <div>
         <p className="font-medium text-gray-900">{recording ? `Recording… ${mm}:${ss}` : "Click and speak your invoice"}</p>
         <p className="mt-1 text-sm text-gray-500">
-          Say the customer, items, quantities and prices, e.g. “Invoice Nova Market Bitola, 24 kilos of ajvar at 400 denars…”
+          Say the customer, items, quantities and prices, e.g. “Invoice Partner &amp; Co, ten kilos of mango and five kilos of kiwi…”
         </p>
       </div>
 

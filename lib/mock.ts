@@ -74,6 +74,22 @@ export function mockStockRecommendations(): StockRecommendations {
       { itemCode: "Item-MAT-8", name: "Sunflower Oil", unit: "l", inStock: 610, avgDailySales: 43.2, daysOfCover: 14.1, suggestedQty: 700, priority: "medium", bestSupplierCode: "SUP-002" },
       { itemCode: "Item-MAT-6", name: "Processed Pepper", unit: "kg", inStock: 240, avgDailySales: 10, daysOfCover: 24, suggestedQty: 120, priority: "low", bestSupplierCode: "SUP-001" },
     ],
+    priceComparison: [
+      {
+        itemCode: "Item-MAT-4", name: "Ajvar BOM", unit: "kg", savingPct: 14.3,
+        offers: [
+          { supplierCode: "SUP-001", supplierName: "Agro Pelagonija DOO", medianPrice: 300, lastPrice: 295, lastDate: fmt(to), receipts: 9 },
+          { supplierCode: "SUP-004", supplierName: "Balkan Foods Import", medianPrice: 350, lastPrice: 360, lastDate: fmt(from), receipts: 4 },
+        ],
+      },
+      {
+        itemCode: "Item-MAT-8", name: "Sunflower Oil", unit: "l", savingPct: 8.1,
+        offers: [
+          { supplierCode: "SUP-002", supplierName: "Oleum Trade DOOEL", medianPrice: 79, lastPrice: 80, lastDate: fmt(to), receipts: 12 },
+          { supplierCode: "SUP-004", supplierName: "Balkan Foods Import", medianPrice: 86, lastPrice: 84, lastDate: fmt(from), receipts: 3 },
+        ],
+      },
+    ],
     suppliers: [
       { code: "SUP-001", name: "Agro Pelagonija DOO", city: "Prilep", priceScore: 91, deliveryScore: 84, reliabilityScore: 96, overallScore: 91, avgLeadTimeDays: 3, onTimeRate: 0.96, itemsSupplied: ["Item-MAT-4", "Item-MAT-6"] },
       { code: "SUP-002", name: "Oleum Trade DOOEL", city: "Kumanovo", priceScore: 78, deliveryScore: 92, reliabilityScore: 88, overallScore: 85, avgLeadTimeDays: 2, onTimeRate: 0.89, itemsSupplied: ["Item-MAT-8"] },

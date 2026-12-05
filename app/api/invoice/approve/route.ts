@@ -1,7 +1,7 @@
 import { NumeraError, createDraftInvoice, isNumeraConfigured } from "@/lib/numera";
 import type { ApiMeta, DraftInvoice } from "@/lib/types";
 
-// Creates the approved draft invoice in Numera.
+
 export async function POST(request: Request) {
   let draft: DraftInvoice;
   try {

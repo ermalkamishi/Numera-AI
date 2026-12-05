@@ -7,7 +7,7 @@
 import "server-only";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import type { RestockSuggestion, StockPeriod, StockRecommendations, SupplierScore, TopSeller } from "./types";
+import type { PriceComparison, RestockSuggestion, StockPeriod, StockRecommendations, SupplierScore, TopSeller } from "./types";
 import { fmtNum } from "./format";
 
 const SNAPSHOT = path.join(process.cwd(), ".data", "numera-snapshot.json");
@@ -17,9 +17,20 @@ interface Line {
   quantity: number;
   unit: string;
   amountExclTax: number;
+  description?: string | null;
+  unitPrice?: number;
+  discount?: number;
+  taxRate?: number;
+  amountInclTax?: number;
 }
-interface Doc {
+export interface Doc {
   id: string;
+  number?: string | null;
+  status?: string;
+  paymentStatus?: string;
+  currency?: string;
+  customer?: { id: string; code: string | null; name: string };
+  totals?: { amountInclTax: number; baseAmountExclTax: number; baseAmountInclTax: number; openAmount: number | null };
   documentDate: string;
   requestedDeliveryDate?: string | null;
   dueDate?: string | null;
@@ -28,12 +39,39 @@ interface Doc {
   links?: { deliveryIds?: string[] };
   lines: Line[];
 }
-interface Snapshot {
+export interface Snapshot {
   syncedAt?: string;
   company?: string;
-  items: { id: string; code: string | null; name: string; stocked: boolean; baseUnit: string; status: string }[];
+  companyProfile?: {
+    name: string;
+    shortName?: string | null;
+    taxNumber?: string | null;
+    baseCurrency?: string;
+    address?: { street?: string; city?: string; postalCode?: string; country?: string } | null;
+  };
+  customers?: {
+    id: string;
+    code: string | null;
+    name: string;
+    status: string;
+    taxNumber?: string | null;
+    billingAddress?: { city?: string } | null;
+  }[];
+  items: {
+    id: string;
+    code: string | null;
+    name: string;
+    stocked: boolean;
+    sellable: boolean;
+    baseUnit: string;
+    defaultSalesUnit: string;
+    status: string;
+    taxRate: number | null;
+    prices: { wholesale: number | null; retail: number | null; purchase: number | null };
+  }[];
   suppliers: { id: string; code: string | null; name: string; billingAddress?: { city?: string } | null }[];
-  docs: Record<"salesInvoices" | "salesCreditNotes" | "goodsReceipts" | "purchaseOrders", Record<string, Doc>>;
+  docs: Record<"salesInvoices" | "salesCreditNotes" | "goodsReceipts" | "purchaseOrders", Record<string, Doc>> &
+    Partial<Record<"salesQuotations", Record<string, Doc>>>;
 }
 
 let cache: { mtime: number; data: Snapshot } | null = null;
@@ -250,9 +288,58 @@ export async function computeRecommendations(periodKey: StockPeriod = "last_mont
   }
   restock.sort((a, b) => a.daysOfCover - b.daysOfCover);
 
+  // ---- Price comparison: per product, each supplier's median unit price over all goods receipts.
+  const offers = new Map<string, Map<string, { prices: { date: string; price: number }[] }>>();
+  for (const r of docs("goodsReceipts")) {
+    if (!r.supplier) continue;
+    const rate = r.exchangeRate || 1;
+    for (const l of r.lines) {
+      if (!l.item || l.quantity <= 0 || l.amountExclTax <= 0) continue;
+      const bySup = offers.get(l.item.id) ?? new Map();
+      const o = bySup.get(r.supplier.id) ?? { prices: [] };
+      o.prices.push({ date: r.documentDate, price: (l.amountExclTax * rate) / l.quantity });
+      bySup.set(r.supplier.id, o);
+      offers.set(l.item.id, bySup);
+    }
+  }
+  const median = (xs: number[]) => {
+    const a = [...xs].sort((x, y) => x - y);
+    const m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  };
+  const supCode = (id: string) => suppliers.find((sp) => sp.id === id)?.code ?? supplierById.get(id)?.code ?? id.slice(0, 8);
+  const priceComparison: PriceComparison[] = [];
+  for (const [itemId, bySup] of offers) {
+    if (bySup.size < 2) continue;
+    const item = items.get(itemId);
+    const list = [...bySup.entries()]
+      .map(([supId, o]) => {
+        const last = [...o.prices].sort((a, b) => b.date.localeCompare(a.date))[0];
+        return {
+          supplierCode: supCode(supId),
+          supplierName: supplierById.get(supId)?.name.trim() ?? "Unknown supplier",
+          medianPrice: round(median(o.prices.map((p) => p.price)), 2),
+          lastPrice: round(last.price, 2),
+          lastDate: last.date,
+          receipts: o.prices.length,
+        };
+      })
+      .sort((a, b) => a.medianPrice - b.medianPrice);
+    const hi = list[list.length - 1].medianPrice;
+    priceComparison.push({
+      itemCode: item?.code ?? itemId.slice(0, 8),
+      name: item?.name ?? "Unknown item",
+      unit: item?.baseUnit ?? "",
+      offers: list,
+      savingPct: hi > 0 ? round(((hi - list[0].medianPrice) / hi) * 100) : 0,
+    });
+  }
+  priceComparison.sort((a, b) => b.savingPct - a.savingPct);
+
   return {
     data: {
       period: { from, to, key: periodKey },
+      priceComparison,
       summary: buildSummary(topSellers, restock, suppliers),
       topSellers,
       restock,
@@ -286,4 +373,45 @@ function buildSummary(top: TopSeller[], restock: RestockSuggestion[], suppliers:
   }
   if (suppliers[0]) parts.push(`${suppliers[0].name} is the best supplier overall on price, delivery and reliability.`);
   return parts.join(" ");
+}
+
+export interface StockMovement {
+  id: string;
+  date: string;
+  direction: "in" | "out";
+  type: "Goods receipt" | "Sales invoice" | "Customer return";
+  document: string;
+  partner: string;
+  itemCode: string;
+  item: string;
+  quantity: number;
+  unit: string;
+}
+
+/** Recent stock movements: goods receipts and returns in, invoiced sales out. */
+export async function getStockMovements(limit = 60): Promise<StockMovement[] | null> {
+  const snap = await loadSnapshot();
+  if (!snap) return null;
+  const out: StockMovement[] = [];
+  const push = (d: Doc, kind: "receipt" | "invoice" | "return") => {
+    for (const [i, l] of d.lines.entries()) {
+      if (!l.item || !l.quantity) continue;
+      out.push({
+        id: `${d.id}-${i}`,
+        date: d.documentDate,
+        direction: kind === "invoice" ? "out" : "in",
+        type: kind === "receipt" ? "Goods receipt" : kind === "invoice" ? "Sales invoice" : "Customer return",
+        document: d.number ?? "—",
+        partner: (kind === "receipt" ? d.supplier?.name : d.customer?.name)?.trim() ?? "—",
+        itemCode: l.item.code ?? "",
+        item: l.item.name,
+        quantity: l.quantity,
+        unit: l.unit,
+      });
+    }
+  };
+  for (const d of Object.values(snap.docs.goodsReceipts ?? {})) push(d, "receipt");
+  for (const d of Object.values(snap.docs.salesInvoices ?? {})) push(d, "invoice");
+  for (const d of Object.values(snap.docs.salesCreditNotes ?? {})) push(d, "return");
+  return out.sort((a, b) => b.date.localeCompare(a.date) || a.document.localeCompare(b.document)).slice(0, limit);
 }

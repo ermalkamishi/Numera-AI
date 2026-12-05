@@ -3,6 +3,7 @@ import "server-only";
 export const N8N = {
   invoice: process.env.N8N_INVOICE_WEBHOOK_URL,
   stock: process.env.N8N_STOCK_WEBHOOK_URL,
+  quotation: process.env.N8N_QUOTATION_WEBHOOK_URL,
   secret: process.env.N8N_WEBHOOK_SECRET, // optional shared secret header
 };
 

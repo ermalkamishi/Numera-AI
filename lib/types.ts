@@ -26,7 +26,7 @@ export interface DraftInvoice {
   lines: InvoiceLine[];
   notes?: string;
   confidence: number; // 0..1, how sure the AI is about the extraction
-  source: "pdf" | "voice" | "text";
+  source: "pdf" | "voice" | "text" | "spreadsheet" | "email" | "manual";
   warnings?: string[]; // e.g. "Customer matched by name only"
 }
 
@@ -66,6 +66,23 @@ export interface SupplierScore {
   itemsSupplied: string[]; // item codes
 }
 
+export interface SupplierOffer {
+  supplierCode: string;
+  supplierName: string;
+  medianPrice: number; // MKD per unit, median of goods receipts (robust to one-off outliers)
+  lastPrice: number;
+  lastDate: string;
+  receipts: number;
+}
+
+export interface PriceComparison {
+  itemCode: string;
+  name: string;
+  unit: string;
+  offers: SupplierOffer[]; // cheapest first
+  savingPct: number; // cheapest vs most expensive median price
+}
+
 export type StockPeriod = "last_month" | "3m" | "12m";
 
 export interface StockRecommendations {
@@ -74,6 +91,7 @@ export interface StockRecommendations {
   topSellers: TopSeller[];
   restock: RestockSuggestion[];
   suppliers: SupplierScore[];
+  priceComparison?: PriceComparison[]; // products bought from 2+ suppliers
 }
 
 export interface ApiMeta {

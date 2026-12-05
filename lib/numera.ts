@@ -13,6 +13,7 @@ export const NUMERA_ENDPOINTS = {
   customers: "/customers",
   suppliers: "/suppliers",
   salesInvoices: "/sales/invoices",
+  salesQuotations: "/sales/quotations",
   purchaseOrders: "/purchases/orders",
   goodsReceipts: "/purchases/receipts",
   supplierInvoices: "/purchases/invoices",
@@ -124,13 +125,18 @@ export const listCustomers = () => numeraList<NumeraCustomer>(NUMERA_ENDPOINTS.c
  * Numera price the lines (agreement, price list, item price) and report `repriced: true`; if the scope
  * check is wrong and Numera answers 403 MISSING_SCOPE, we retry the same way.
  */
-export async function createDraftInvoice(draft: DraftInvoice) {
+export const createDraftInvoice = (draft: DraftInvoice) => createDraftDocument("invoice", draft);
+
+/** Creates a sales quotation in Numera as a DRAFT; `draft.dueDate` is the offer's "valid until" date. */
+export const createDraftQuotation = (draft: DraftInvoice) => createDraftDocument("quotation", draft);
+
+async function createDraftDocument(kind: "invoice" | "quotation", draft: DraftInvoice) {
   const customer = draft.customer.id ? { id: draft.customer.id } : { code: draft.customer.code };
   const body = (withPrices: boolean) =>
     JSON.stringify({
       customer,
       documentDate: draft.invoiceDate,
-      dueDate: draft.dueDate,
+      ...(kind === "quotation" ? { validUntil: draft.dueDate } : { dueDate: draft.dueDate }),
       currency: draft.currency,
       pricesIncludeTax: false,
       comment: draft.notes,
@@ -145,7 +151,10 @@ export async function createDraftInvoice(draft: DraftInvoice) {
     });
   type Created = { data: { id: string; number: string | null; status: string; totals?: unknown } };
   const create = (withPrices: boolean) =>
-    numeraFetch<Created>(NUMERA_ENDPOINTS.salesInvoices, { method: "POST", body: body(withPrices) });
+    numeraFetch<Created>(kind === "quotation" ? NUMERA_ENDPOINTS.salesQuotations : NUMERA_ENDPOINTS.salesInvoices, {
+      method: "POST",
+      body: body(withPrices),
+    });
 
   if (!(await canOverridePrices())) {
     return { ...(await create(false)).data, repriced: true };

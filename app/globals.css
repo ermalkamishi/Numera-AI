@@ -47,3 +47,115 @@ body {
 .num {
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Splash intro (components/SplashIntro.tsx) ----------
+   Shown only while <html data-intro> is set (decided before paint by splashBootScript).
+   Timeline (2.6s): mark in 0–0.7s · wordmark wipe 0.55–1.15s · bar 0.3–1.75s · exit 1.85–2.6s */
+.splash {
+  display: none;
+}
+html[data-intro] {
+  overflow: hidden;
+}
+html[data-intro] .splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: #fff;
+  cursor: pointer;
+  animation: splash-exit 0.75s cubic-bezier(0.76, 0, 0.24, 1) 1.85s forwards;
+}
+.splash-logo {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  animation: splash-zoom-out 0.6s cubic-bezier(0.55, 0, 1, 0.45) 1.8s forwards;
+}
+.splash-mark {
+  height: 76px;
+  width: auto;
+  opacity: 0;
+  animation: splash-mark-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.splash-word-wrap {
+  display: block;
+  margin-top: 10px;
+  clip-path: inset(0 100% 0 0);
+  animation: splash-wipe 0.6s cubic-bezier(0.65, 0, 0.35, 1) 0.55s forwards;
+}
+.splash-word {
+  height: 42px;
+  width: auto;
+  transform: translateX(-16px);
+  animation: splash-word-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards;
+}
+.splash-bar {
+  position: relative;
+  width: 180px;
+  height: 3px;
+  border-radius: 9999px;
+  background: #eef0ff;
+  overflow: hidden;
+  animation: splash-fade-out 0.3s ease 1.75s forwards;
+}
+.splash-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6366f1, #5148e5);
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: splash-progress 1.45s cubic-bezier(0.65, 0, 0.35, 1) 0.3s forwards;
+}
+
+/* skip (click): quick fade */
+html[data-intro="skip"] .splash {
+  animation: splash-fade-out 0.35s ease forwards;
+}
+
+@keyframes splash-mark-in {
+  from { opacity: 0; transform: scale(0.6) rotate(-8deg); filter: blur(10px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes splash-wipe {
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes splash-word-in {
+  to { transform: none; }
+}
+@keyframes splash-progress {
+  to { transform: scaleX(1); }
+}
+@keyframes splash-zoom-out {
+  to { opacity: 0; transform: scale(1.12); filter: blur(4px); }
+}
+@keyframes splash-exit {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(0 0 100% 0); }
+}
+@keyframes splash-fade-out {
+  to { opacity: 0; }
+}
+
+@media (max-width: 640px) {
+  .splash-mark { height: 52px; }
+  .splash-word { height: 29px; }
+  .splash-logo { gap: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-intro] .splash { animation: splash-fade-out 0.5s ease 1.4s forwards; }
+  .splash-mark, .splash-word, .splash-word-wrap, .splash-logo, .splash-bar, .splash-bar::after {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+    filter: none;
+  }
+}
