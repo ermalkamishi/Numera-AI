@@ -1,26 +1,44 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { Bell, CircleHelp, Grid3x3, LayoutGrid, Maximize, Search, Sun, BarChart2, type LucideIcon } from "lucide-react";
 import { getCompanyName } from "@/lib/dashboard";
-import { Bell, CircleHelp, Grid3x3, LayoutGrid, Maximize, Search, Sun, BarChart2 } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+function IconButton({ icon: Icon, label, dot }: { icon: LucideIcon; label: string; dot?: boolean }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={label} className="relative text-muted-foreground">
+          <Icon className="size-[18px]" />
+          {dot && <span className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 export function Topbar() {
   return (
     <header className="flex h-16 items-center justify-between px-6 lg:px-8">
-      <div className="flex items-center gap-4 text-gray-500">
-        <LayoutGrid className="size-5" aria-hidden />
-        <BarChart2 className="size-5" aria-hidden />
+      <div className="flex items-center gap-1">
+        <IconButton icon={LayoutGrid} label="Apps" />
+        <IconButton icon={BarChart2} label="Reports" />
       </div>
-      <div className="flex items-center gap-5 text-gray-500">
-        <span className="text-sm font-medium text-gray-700">EN</span>
-        <Maximize className="size-[18px]" aria-hidden />
-        <Search className="size-[18px]" aria-hidden />
-        <CircleHelp className="size-[18px]" aria-hidden />
-        <span className="relative">
-          <Bell className="size-[18px]" aria-hidden />
-          <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-brand-600" />
-        </span>
-        <Sun className="size-[18px]" aria-hidden />
-        <Grid3x3 className="size-[18px]" aria-hidden />
+      <div className="flex items-center gap-1">
+        <Button variant="ghost" size="sm" className="font-medium">
+          EN
+        </Button>
+        <IconButton icon={Maximize} label="Full screen" />
+        <IconButton icon={Search} label="Search" />
+        <IconButton icon={CircleHelp} label="Help" />
+        <IconButton icon={Bell} label="Notifications" dot />
+        <IconButton icon={Sun} label="Theme" />
+        <IconButton icon={Grid3x3} label="Modules" />
+        <Separator orientation="vertical" className="mx-2 h-6!" />
         <Suspense fallback={<CompanyBadge name="Demo Client" />}>
           <LiveCompanyBadge />
         </Suspense>
@@ -43,8 +61,10 @@ function CompanyBadge({ name }: { name: string }) {
     .join("");
   return (
     <div className="flex items-center gap-2.5">
-      <span className="text-sm font-semibold text-gray-800">{name}</span>
-      <span className="grid size-9 place-items-center rounded-full bg-brand-600 text-sm font-semibold text-white">{initials || "N"}</span>
+      <span className="text-sm font-semibold text-foreground">{name}</span>
+      <Avatar size="lg">
+        <AvatarFallback className="bg-primary text-sm font-semibold text-primary-foreground">{initials || "N"}</AvatarFallback>
+      </Avatar>
     </div>
   );
 }

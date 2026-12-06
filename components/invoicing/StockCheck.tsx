@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Award, CheckCircle2, Loader2, PackageSearch, Sparkles, TriangleAlert } from "lucide-react";
+import { Award, CheckCircle2, CircleAlert, Loader2, PackageSearch, TriangleAlert } from "lucide-react";
 import type { ApiMeta, RestockSuggestion, StockRecommendations, SupplierScore } from "@/lib/types";
 import { ModeBadge } from "@/components/PageHeader";
 import { fmtNum } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const priorityStyle = {
   high: "bg-red-50 text-red-700",
@@ -40,13 +44,22 @@ export function StockCheck({ itemCodes }: { itemCodes: string[] }) {
     };
   }, [key]);
 
-  if (error) return <div className="card px-5 py-4 text-sm text-red-600">{error}</div>;
+  if (error) {
+    return (
+      <Alert variant="destructive">
+        <CircleAlert />
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
+    );
+  }
   if (!data) {
     return (
-      <div className="card flex items-center gap-3 px-5 py-4 text-sm text-gray-600">
-        <Loader2 className="size-4 animate-spin text-brand-600" />
-        Checking stock and suppliers for the invoiced items…
-      </div>
+      <Card>
+        <CardContent className="flex items-center gap-3 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin text-primary" />
+          Checking stock and suppliers for the invoiced items…
+        </CardContent>
+      </Card>
     );
   }
 
@@ -57,17 +70,19 @@ export function StockCheck({ itemCodes }: { itemCodes: string[] }) {
   const needsOrder = rows.filter((r) => r.suggestedQty > 0);
 
   return (
-    <section className="card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-        <div className="flex items-center gap-2">
-          <PackageSearch className="size-4 text-brand-600" />
-          <h3 className="font-semibold text-gray-900">Stock &amp; supplier check</h3>
-          <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">
-             ran automatically
-          </span>
-        </div>
-        <ModeBadge mode={meta?.mode} note={meta?.note} />
-      </div>
+    <Card className="gap-0 py-0">
+      <CardHeader className="border-b py-4">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <PackageSearch className="size-4 text-primary" />
+          Stock &amp; supplier check
+          <Badge variant="secondary" className="rounded-md bg-accent font-medium text-accent-foreground">
+            ran automatically
+          </Badge>
+        </CardTitle>
+        <CardAction>
+          <ModeBadge mode={meta?.mode} note={meta?.note} />
+        </CardAction>
+      </CardHeader>
 
       <div
         className={`flex gap-2 px-5 py-3 text-sm ${needsOrder.length ? "bg-amber-50/60 text-amber-800" : "bg-emerald-50/60 text-emerald-800"}`}
@@ -108,7 +123,7 @@ export function StockCheck({ itemCodes }: { itemCodes: string[] }) {
       <p className="border-t border-line px-5 py-2.5 text-xs text-gray-500">
         * Estimated from Numera: goods received − sold + returns. Pace based on {data.period.from} – {data.period.to}.
       </p>
-    </section>
+    </Card>
   );
 }
 
@@ -148,7 +163,9 @@ function Row({ r, supplier }: { r: RestockSuggestion; supplier?: SupplierScore }
         )}
       </td>
       <td className="px-5 py-3">
-        <span className={`rounded-md px-2 py-0.5 text-xs font-medium capitalize ${priorityStyle[r.priority]}`}>{r.priority}</span>
+        <Badge variant="outline" className={cn("rounded-md border-transparent capitalize", priorityStyle[r.priority])}>
+          {r.priority}
+        </Badge>
       </td>
     </tr>
   );

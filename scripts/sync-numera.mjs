@@ -25,6 +25,7 @@ const KINDS = {
   salesInvoices: { path: "/sales/invoices", skip: ["DRAFT", "CANCELED", "CANCELLED"] },
   salesCreditNotes: { path: "/sales/credit-notes", skip: ["DRAFT", "CANCELED", "CANCELLED"] },
   salesQuotations: { path: "/sales/quotations", skip: ["CANCELED", "CANCELLED"] },
+  salesOrders: { path: "/sales/orders", skip: ["CANCELED", "CANCELLED"] },
   goodsReceipts: { path: "/purchases/receipts", skip: ["DRAFT", "CANCELED", "CANCELLED", "REVERSED_TRANSACTION", "PENDING_DELIVERY"] },
   purchaseOrders: { path: "/purchases/orders", skip: ["DRAFT", "CANCELED", "CANCELLED"] },
 };

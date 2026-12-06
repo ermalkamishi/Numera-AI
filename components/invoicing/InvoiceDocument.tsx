@@ -1,6 +1,7 @@
-import type { CompanyHeader, InvoiceDetail } from "@/lib/invoices";
+import type { CompanyHeader, DocKind, InvoiceDetail } from "@/lib/invoices";
 import { fmtMoney, fmtNum } from "@/lib/format";
 import { StatusBadge } from "./StatusBadge";
+import { Card } from "@/components/ui/card";
 
 const TERMS: Record<string, string> = {
   DUE_ON_RECEIPT: "Due on receipt",
@@ -12,7 +13,14 @@ const TERMS: Record<string, string> = {
   CASH_INVOICE: "Cash invoice",
 };
 
-/** A sales invoice laid out like the printed document. */
+const LABELS: Record<DocKind, { title: string; party: string; date: string; second: string }> = {
+  invoice: { title: "Invoice", party: "Bill to", date: "Invoice date", second: "Due date" },
+  quotation: { title: "Quotation", party: "Bill to", date: "Quotation date", second: "Valid until" },
+  salesOrder: { title: "Sales order", party: "Customer", date: "Order date", second: "Delivery date" },
+  purchaseOrder: { title: "Purchase order", party: "Supplier", date: "Order date", second: "Delivery date" },
+};
+
+/** A sales document (invoice, quotation, order) laid out like the printed document. */
 export function InvoiceDocument({
   invoice: inv,
   company,
@@ -20,12 +28,14 @@ export function InvoiceDocument({
 }: {
   invoice: InvoiceDetail;
   company: CompanyHeader;
-  kind?: "invoice" | "quotation";
+  kind?: DocKind;
 }) {
   const q = kind === "quotation";
+  const order = kind === "salesOrder" || kind === "purchaseOrder";
+  const L = LABELS[kind];
   const cur = inv.currency;
   return (
-    <article className="card overflow-hidden">
+    <Card className="gap-0 py-0 overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-6 border-b border-line px-8 py-7">
         <div>
           <p className="text-lg font-semibold text-gray-900">{company.name}</p>
@@ -34,26 +44,26 @@ export function InvoiceDocument({
           {(company.email || company.phone) && <p className="text-sm text-gray-500">{[company.email, company.phone].filter(Boolean).join(" · ")}</p>}
         </div>
         <div className="text-right">
-          <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{q ? "Quotation" : "Invoice"}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{L.title}</p>
           <p className="num text-2xl font-semibold text-gray-900">{inv.number}</p>
           <div className="mt-2 flex justify-end gap-1.5">
             <StatusBadge status={inv.status} />
-            {inv.paymentStatus && inv.paymentStatus !== inv.status && <StatusBadge status={inv.paymentStatus} />}
+            {!order && inv.paymentStatus && inv.paymentStatus !== inv.status && <StatusBadge status={inv.paymentStatus} />}
           </div>
         </div>
       </div>
 
       <div className="grid gap-6 border-b border-line px-8 py-6 text-sm sm:grid-cols-2">
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-gray-500">Bill to</p>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-gray-500">{L.party}</p>
           <p className="font-medium text-gray-900">{inv.customer}</p>
           {inv.customerAddress && <p className="text-gray-600">{inv.customerAddress}</p>}
           {inv.customerTaxNumber && <p className="text-gray-600">Tax no. {inv.customerTaxNumber}</p>}
         </div>
         <dl className="num grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 sm:justify-self-end">
-          <dt className="text-gray-500">{q ? "Quotation date" : "Invoice date"}</dt>
+          <dt className="text-gray-500">{L.date}</dt>
           <dd className="text-right text-gray-900">{inv.date}</dd>
-          <dt className="text-gray-500">{q ? "Valid until" : "Due date"}</dt>
+          <dt className="text-gray-500">{L.second}</dt>
           <dd className="text-right text-gray-900">{(q ? inv.validUntil : inv.dueDate) || "—"}</dd>
           {inv.paymentTerm && (
             <>
@@ -129,6 +139,6 @@ export function InvoiceDocument({
           {[inv.comment, inv.createdBy && `Issued by ${inv.createdBy}`].filter(Boolean).join(" · ")}
         </p>
       )}
-    </article>
+    </Card>
   );
 }

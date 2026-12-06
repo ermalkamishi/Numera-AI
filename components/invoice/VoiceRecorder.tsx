@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Minimal typing for the Web Speech API (not in TS DOM lib everywhere).
 type SpeechRec = {
@@ -24,7 +27,15 @@ function createRecognition(lang: string): SpeechRec | null {
   return r;
 }
 
-export function VoiceRecorder({ onDone }: { onDone: (audio: Blob, transcript: string) => void }) {
+export function VoiceRecorder({
+  onDone,
+  title = "Click and speak your invoice",
+  hint = "Say the customer, items, quantities and prices, e.g. “Invoice Partner & Co, ten kilos of mango and five kilos of kiwi…”",
+}: {
+  onDone: (audio: Blob, transcript: string) => void;
+  title?: string;
+  hint?: string;
+}) {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [transcript, setTranscript] = useState("");
@@ -86,40 +97,44 @@ export function VoiceRecorder({ onDone }: { onDone: (audio: Blob, transcript: st
 
   return (
     <div className="flex flex-col items-center gap-5 py-8 text-center">
-      <button
+      <Button
         type="button"
         onClick={recording ? stop : start}
-        className={`relative grid size-20 place-items-center rounded-full text-white transition-colors ${
-          recording ? "bg-red-500 hover:bg-red-600" : "bg-brand-600 hover:bg-brand-700"
-        }`}
+        className={cn(
+          "relative size-20 rounded-full [&_svg:not([class*='size-'])]:size-8",
+          recording ? "bg-red-500 hover:bg-red-600" : "",
+        )}
         aria-label={recording ? "Stop recording" : "Start recording"}
       >
         {recording && <span className="absolute inset-0 animate-ping rounded-full bg-red-400 opacity-40" />}
-        {recording ? <Square className="relative size-7" /> : <Mic className="size-8" />}
-      </button>
+        {recording ? <Square className="relative size-7" /> : <Mic />}
+      </Button>
 
       <div>
-        <p className="font-medium text-gray-900">{recording ? `Recording… ${mm}:${ss}` : "Click and speak your invoice"}</p>
-        <p className="mt-1 text-sm text-gray-500">
-          Say the customer, items, quantities and prices, e.g. “Invoice Partner &amp; Co, ten kilos of mango and five kilos of kiwi…”
-        </p>
+        <p className="font-medium text-foreground">{recording ? `Recording… ${mm}:${ss}` : title}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
       </div>
 
       {!recording && (
-        <label className="flex items-center gap-2 text-sm text-gray-600">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           Language
-          <select className="input w-auto py-1.5" value={lang} onChange={(e) => setLang(e.target.value)}>
-            <option value="en-US">English</option>
-            <option value="mk-MK">Македонски</option>
-            <option value="sq-AL">Shqip</option>
-          </select>
-        </label>
+          <Select value={lang} onValueChange={setLang}>
+            <SelectTrigger className="w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="en-US">English</SelectItem>
+              <SelectItem value="mk-MK">Македонски</SelectItem>
+              <SelectItem value="sq-AL">Shqip</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       )}
 
       {transcript && (
-        <p className="max-w-2xl rounded-lg bg-gray-50 px-4 py-3 text-left text-sm italic text-gray-700">“{transcript}”</p>
+        <blockquote className="max-w-2xl rounded-lg border-l-2 border-primary bg-muted px-4 py-3 text-left text-sm italic text-foreground">“{transcript}”</blockquote>
       )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }

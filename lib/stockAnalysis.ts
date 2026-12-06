@@ -71,7 +71,7 @@ export interface Snapshot {
   }[];
   suppliers: { id: string; code: string | null; name: string; billingAddress?: { city?: string } | null }[];
   docs: Record<"salesInvoices" | "salesCreditNotes" | "goodsReceipts" | "purchaseOrders", Record<string, Doc>> &
-    Partial<Record<"salesQuotations", Record<string, Doc>>>;
+    Partial<Record<"salesQuotations" | "salesOrders", Record<string, Doc>>>;
 }
 
 let cache: { mtime: number; data: Snapshot } | null = null;

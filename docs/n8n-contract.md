@@ -47,22 +47,25 @@ Numera API spec: [`numera-openapi.json`](numera-openapi.json). Rate limit: 60 re
 
 Approval is done by the website (`POST /api/invoice/approve` → Numera), not by n8n.
 
-## 2. Quotation drafts — `N8N_QUOTATION_WEBHOOK_URL`
+## 2. Quotations, Inbound Orders, Outbound Orders — FlowOps (`FLOWOPS_BASE_URL`)
 
-Used by **Sales → Quotations**. **Request** `POST multipart/form-data`:
+These three pages use the **FlowOps** workflows. Their contract is
+[`flowops-contract.pdf`](flowops-contract.pdf) (Dec 5, 2026); the TypeScript shapes are in
+[`lib/flowops/types.ts`](../lib/flowops/types.ts).
 
-| field    | content                                                                      |
-| -------- | ---------------------------------------------------------------------------- |
-| `source` | `pdf` \| `spreadsheet` \| `email` \| `voice`                                  |
-| `file`   | the PDF, the .xlsx/.xls/.csv, or the audio recording (voice → ElevenLabs)    |
-| `text`   | the pasted email, or the browser's live transcript of a recording            |
+| page                                   | `docType`        | Numera draft          |
+| -------------------------------------- | ---------------- | --------------------- |
+| Sales → Quotations                     | `quotation`      | sales quotation       |
+| Sales → Inbound Orders                 | `sales_order`    | sales order           |
+| Purchasing → Outbound Orders           | `purchase_order` | purchase order        |
 
-**Response**: the same `DraftInvoice` shape as above, where `dueDate` means **valid until**.
-The website creates the quotation in Numera (`POST /sales/quotations`, as a draft) after the user checks it.
+The browser calls `/api/flowops/<route>`; the server forwards it to `$FLOWOPS_BASE_URL/flowops/<route>` and passes
+the status code and JSON back unchanged (`app/api/flowops/[...path]/route.ts`). Routes: `intake`, `emails/fill`
+(120 s timeout), `submit`, `forms`, `forms/dismiss`, `emails`, `lookups`. If `FLOWOPS_API_KEY` is set it is sent in
+the header named by `FLOWOPS_API_KEY_HEADER` (default `X-API-Key`).
 
-Until this webhook is set, the website builds the draft itself: Excel/CSV rows and email/transcript text are
-matched against Numera's customers and items (`lib/quoteParse.ts`, typo-tolerant); PDFs and recordings without
-a transcript return a sample draft.
+Here, unlike the invoice flow, n8n creates the Numera draft (`submit`). Without `FLOWOPS_BASE_URL`, a local demo
+(`lib/flowops/mock.ts`) answers in the same shapes from the Numera snapshot and never contacts Numera.
 
 ## 3. Stock & supplier recommendations — `N8N_STOCK_WEBHOOK_URL`
 

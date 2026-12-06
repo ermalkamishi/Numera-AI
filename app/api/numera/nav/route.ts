@@ -11,6 +11,7 @@ export async function GET() {
     company: snap.companyProfile?.name ?? snap.company ?? null,
     counts: {
       quotations: Object.keys(snap.docs.salesQuotations ?? {}).length,
+      salesOrders: Object.keys(snap.docs.salesOrders ?? {}).length,
       invoices: n("salesInvoices"),
       creditNotes: n("salesCreditNotes"),
       purchaseOrders: n("purchaseOrders"),

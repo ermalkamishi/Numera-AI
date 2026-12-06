@@ -133,12 +133,11 @@ const HEADERS = {
 };
 
 export function parseCsv(text: string): string[][] {
-  const first = text.split(/\r?\n/, 1)[0] ?? "";
-  const delim = [";", "\t", ","].sort((a, b) => first.split(b).length - first.split(a).length)[0];
-  return text
-    .split(/\r?\n/)
-    .filter((l) => l.trim())
-    .map((l) => l.split(delim).map((c) => c.replace(/^"|"$/g, "").trim()));
+  const rows = text.split(/\r?\n/).filter((l) => l.trim());
+  // the delimiter used on most lines (a title line like "Nova Firma DOOEL Tetovo" has none)
+  const score = (d: string) => rows.filter((l) => l.includes(d)).length;
+  const delim = [";", "\t", ","].sort((a, b) => score(b) - score(a))[0];
+  return rows.map((l) => l.split(delim).map((c) => c.replace(/^"|"$/g, "").trim()));
 }
 
 export async function draftFromRows(rows: unknown[][], fileName: string): Promise<DraftInvoice> {

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { Loader2 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { StockMovementsView } from "@/components/stock/StockMovementsView";
 import { getStockMovements } from "@/lib/stockAnalysis";
@@ -15,8 +15,9 @@ export default function Page() {
       />
       <Suspense
         fallback={
-          <div className="card flex h-64 items-center justify-center">
-            <Loader2 className="size-6 animate-spin text-brand-600" />
+          <div className="grid gap-5 xl:grid-cols-[360px_1fr]">
+            <Skeleton className="h-[520px] rounded-xl bg-card" />
+            <Skeleton className="h-[520px] rounded-xl bg-card" />
           </div>
         }
       >

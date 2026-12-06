@@ -3,6 +3,8 @@ import { AlertCircle, Boxes, Receipt, TrendingDown, TrendingUp, Users } from "lu
 import { getDashboard } from "@/lib/dashboard";
 import { fmtMoney, fmtNum } from "@/lib/format";
 import { RevenueChart } from "./RevenueChart";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const statusStyle: Record<string, string> = {
   PAID: "bg-emerald-50 text-emerald-700",
@@ -17,9 +19,9 @@ export async function Dashboard() {
 
   if (!d) {
     return (
-      <div className="card px-6 py-10 text-center text-sm text-gray-500">
+      <Card className="gap-0 px-6 py-10 text-center text-sm text-gray-500">
         No Numera data yet. Run <code className="rounded bg-gray-100 px-1.5 py-0.5">npm run sync:numera</code> to load the company&apos;s data.
-      </div>
+      </Card>
     );
   }
 
@@ -65,14 +67,14 @@ export async function Dashboard() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <div className="card p-5">
+        <Card className="gap-0 p-5">
           <h3 className="mb-3 font-semibold text-gray-900">Trend: Net sales by month</h3>
           <div className="h-72">
             <RevenueChart data={d.monthly} />
           </div>
-        </div>
+        </Card>
 
-        <div className="card overflow-hidden">
+        <Card className="gap-0 py-0 overflow-hidden">
           <h3 className="border-b border-line px-5 py-4 font-semibold text-gray-900">Top customers · 12 months</h3>
           <table className="num w-full text-sm">
             <tbody>
@@ -89,10 +91,10 @@ export async function Dashboard() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       </div>
 
-      <div className="card overflow-hidden">
+      <Card className="gap-0 py-0 overflow-hidden">
         <h3 className="border-b border-line px-5 py-4 font-semibold text-gray-900">Recent outbound invoices</h3>
         <div className="overflow-x-auto">
           <table className="num w-full min-w-[760px] text-sm">
@@ -124,14 +126,14 @@ export async function Dashboard() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
     </section>
   );
 }
 
 function Kpi({ icon: Icon, title, value, children }: { icon: typeof Users; title: string; value: string; children?: React.ReactNode }) {
   return (
-    <div className="card p-5">
+    <Card className="gap-0 p-5">
       <div className="mb-3 flex items-center gap-2 text-sm text-gray-500">
         <span className="grid size-8 place-items-center rounded-lg bg-brand-50 text-brand-600">
           <Icon className="size-4" />
@@ -140,20 +142,20 @@ function Kpi({ icon: Icon, title, value, children }: { icon: typeof Users; title
       </div>
       <p className="num text-2xl font-semibold text-gray-900">{value}</p>
       <p className="mt-1 text-xs text-gray-500">{children}</p>
-    </div>
+    </Card>
   );
 }
 
 export function DashboardSkeleton() {
   return (
     <div className="space-y-5">
-      <div className="h-10 w-72 animate-pulse rounded-lg bg-gray-200/70" />
+      <Skeleton className="h-10 w-72" />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="card h-[120px] animate-pulse bg-white/60" />
+          <Skeleton key={i} className="h-[120px] rounded-xl bg-card" />
         ))}
       </div>
-      <div className="card h-80 animate-pulse bg-white/60" />
+      <Skeleton className="h-80 rounded-xl bg-card" />
     </div>
   );
 }

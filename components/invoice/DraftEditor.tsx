@@ -1,10 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, Check, Loader2, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, Info, Loader2, Lock, Plus, Trash2, X } from "lucide-react";
 import type { ApiMeta, DraftInvoice, InvoiceLine } from "@/lib/types";
 import { ModeBadge } from "@/components/PageHeader";
+import { Combobox } from "@/components/Combobox";
 import { fmtMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const VAT_RATES = [18, 10, 5, 0];
 
@@ -34,7 +47,6 @@ export function DraftEditor({
       : { title: "Draft invoice", date: "Invoice date", due: "Due date", approve: "Approve & create draft" };
   const [draft, setDraft] = useState(initial);
   const locked = Boolean(meta.pricesLocked);
-  const lockedTitle = locked ? "Set by Numera's price list" : undefined;
   const [master, setMaster] = useState<Master | null>(null);
 
   // Real customers and items from Numera for the pickers (empty when Numera isn't synced).
@@ -49,6 +61,9 @@ export function DraftEditor({
     };
   }, []);
 
+  const setLine = (i: number, patch: Partial<InvoiceLine>) =>
+    setDraft((d) => ({ ...d, lines: d.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
+
   function pickItem(i: number, code: string) {
     const item = master?.items.find((it) => it.code === code);
     if (!item) return;
@@ -60,8 +75,18 @@ export function DraftEditor({
     });
   }
 
-  const setLine = (i: number, patch: Partial<InvoiceLine>) =>
-    setDraft((d) => ({ ...d, lines: d.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
+  function addLine() {
+    const first = master?.items[0];
+    setDraft({
+      ...draft,
+      lines: [
+        ...draft.lines,
+        first
+          ? { itemCode: first.code, description: first.name, quantity: 1, unit: first.unit, unitPrice: first.price, vatRate: first.vatRate }
+          : { itemCode: "", description: "New item", quantity: 1, unit: "pc", unitPrice: 0, vatRate: 18 },
+      ],
+    });
+  }
 
   const net = draft.lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
   const vatByRate = VAT_RATES.map((r) => ({
@@ -70,220 +95,240 @@ export function DraftEditor({
   })).filter((v) => v.amount > 0);
   const vat = vatByRate.reduce((s, v) => s + v.amount, 0);
 
+  const customerOptions = (master?.customers ?? []).map((c) => ({ value: c.id, label: c.name, hint: c.city, keywords: [c.code] }));
+  const itemOptions = (master?.items ?? []).map((it) => ({
+    value: it.code,
+    label: it.name,
+    hint: it.price ? fmtMoney(it.price) : it.code,
+    keywords: [it.code],
+  }));
+  const customerValue = draft.customer.id ?? master?.customers.find((c) => c.code && c.code === draft.customer.code)?.id ?? "";
+  const confidence = Math.round(draft.confidence * 100);
+
+  const lockedHint = (node: React.ReactElement) =>
+    locked ? (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-block">{node}</span>
+        </TooltipTrigger>
+        <TooltipContent>Set by Numera&apos;s price list</TooltipContent>
+      </Tooltip>
+    ) : (
+      node
+    );
+
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
-      <div className="card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <div className="flex items-center gap-2">
-            <h2 className="font-semibold text-gray-900">{L.title}</h2>
-            <span className="rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-600">from {draft.source.toUpperCase()}</span>
-          </div>
-          <ModeBadge mode={meta.mode} note={meta.note} />
-        </div>
+      <Card className="gap-0 py-0">
+        <CardHeader className="border-b py-4">
+          <CardTitle className="flex items-center gap-2 text-base">
+            {L.title}
+            <Badge variant="secondary" className="font-normal">
+              from {draft.source.toUpperCase()}
+            </Badge>
+          </CardTitle>
+          <CardAction>
+            <ModeBadge mode={meta.mode} note={meta.note} />
+          </CardAction>
+        </CardHeader>
 
-        <div className="grid gap-4 p-5 md:grid-cols-2 lg:grid-cols-4">
-          <Field label="Customer" className="md:col-span-2">
+        <CardContent className="grid gap-4 py-5 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-1.5 md:col-span-2">
+            <Label>Customer</Label>
             {master ? (
-              <select
-                className="input"
-                value={draft.customer.id ?? master.customers.find((c) => c.code && c.code === draft.customer.code)?.id ?? ""}
-                onChange={(e) => {
-                  const c = master.customers.find((x) => x.id === e.target.value);
+              <Combobox
+                options={customerOptions}
+                value={customerValue}
+                onChange={(id) => {
+                  const c = master.customers.find((x) => x.id === id);
                   if (c) setDraft({ ...draft, customer: { id: c.id, code: c.code, name: c.name, city: c.city, taxId: c.taxId } });
                 }}
-              >
-                {!master.customers.some((c) => c.id === draft.customer.id || (c.code && c.code === draft.customer.code)) && (
-                  <option value="">{draft.customer.name} (not found in Numera)</option>
-                )}
-                {master.customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {c.city ? ` · ${c.city}` : ""}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                className="input"
-                value={draft.customer.name}
-                onChange={(e) => setDraft({ ...draft, customer: { ...draft.customer, name: e.target.value } })}
+                searchPlaceholder="Search customers…"
+                invalidLabel={customerValue ? undefined : `${draft.customer.name || "Unknown"} (not found in Numera)`}
               />
+            ) : (
+              <Input value={draft.customer.name} onChange={(e) => setDraft({ ...draft, customer: { ...draft.customer, name: e.target.value } })} />
             )}
-            <span className="mt-1 block text-xs text-gray-500">{draft.customer.code}{draft.customer.city ? ` · ${draft.customer.city}` : ""}</span>
-          </Field>
-          <Field label={L.date}>
-            <input type="date" className="input" value={draft.invoiceDate} onChange={(e) => setDraft({ ...draft, invoiceDate: e.target.value })} />
-          </Field>
-          <Field label={L.due}>
-            <input type="date" className="input" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} />
-          </Field>
-        </div>
+            <span className="text-xs text-muted-foreground">
+              {[draft.customer.code, draft.customer.city].filter(Boolean).join(" · ") || " "}
+            </span>
+          </div>
+          <div className="grid content-start gap-1.5">
+            <Label htmlFor="doc-date">{L.date}</Label>
+            <Input id="doc-date" type="date" value={draft.invoiceDate} onChange={(e) => setDraft({ ...draft, invoiceDate: e.target.value })} />
+          </div>
+          <div className="grid content-start gap-1.5">
+            <Label htmlFor="due-date">{L.due}</Label>
+            <Input id="due-date" type="date" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} />
+          </div>
+        </CardContent>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead>
-              <tr className="border-y border-line bg-gray-50/60 text-left text-gray-500">
-                <th className="px-5 py-2.5 font-medium">Item</th>
-                <th className="px-2 py-2.5 text-right font-medium">Qty</th>
-                <th className="px-2 py-2.5 font-medium">Unit</th>
-                <th className="px-2 py-2.5 text-right font-medium">Unit price</th>
-                <th className="px-2 py-2.5 font-medium">VAT</th>
-                <th className="px-2 py-2.5 text-right font-medium">Amount</th>
-                <th className="w-10" />
-              </tr>
-            </thead>
-            <tbody>
-              {draft.lines.map((l, i) => (
-                <tr key={i} className="border-b border-line">
-                  <td className="px-5 py-2">
+        <Table className="min-w-[760px]">
+          <TableHeader>
+            <TableRow className="bg-muted/50 hover:bg-muted/50">
+              <TableHead className="pl-5">Item</TableHead>
+              <TableHead className="text-right">Qty</TableHead>
+              <TableHead>Unit</TableHead>
+              <TableHead className="text-right">
+                <span className="inline-flex items-center gap-1">
+                  {locked && <Lock className="size-3" />} Unit price
+                </span>
+              </TableHead>
+              <TableHead>VAT</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+              <TableHead className="w-10" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {draft.lines.map((l, i) => {
+              const known = master?.items.some((it) => it.code === l.itemCode);
+              return (
+                <TableRow key={i}>
+                  <TableCell className="min-w-64 pl-5">
                     {master ? (
-                      <select className="input py-1.5" value={master.items.some((it) => it.code === l.itemCode) ? l.itemCode : ""} onChange={(e) => pickItem(i, e.target.value)}>
-                        {!master.items.some((it) => it.code === l.itemCode) && <option value="">{l.description || "Choose an item"} (not in Numera)</option>}
-                        {master.items.map((it) => (
-                          <option key={it.code} value={it.code}>
-                            {it.name}
-                          </option>
-                        ))}
-                      </select>
+                      <Combobox
+                        options={itemOptions}
+                        value={known ? l.itemCode : ""}
+                        onChange={(code) => pickItem(i, code)}
+                        searchPlaceholder="Search items…"
+                        invalidLabel={known ? undefined : `${l.description || "Choose an item"} (not in Numera)`}
+                      />
                     ) : (
-                      <input className="input py-1.5" value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
+                      <Input value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
                     )}
-                    <span className="mt-0.5 block text-xs text-gray-500">{l.itemCode}</span>
-                  </td>
-                  <td className="px-2 py-2">
-                    <input
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{l.itemCode}</span>
+                  </TableCell>
+                  <TableCell>
+                    <Input
                       type="number"
                       min={0}
-                      className="input num w-20 py-1.5 text-right"
+                      className="num ml-auto w-20 text-right"
                       value={l.quantity}
                       onChange={(e) => setLine(i, { quantity: Number(e.target.value) })}
                     />
-                  </td>
-                  <td className="px-2 py-2 text-gray-600">{l.unit}</td>
-                  <td className="px-2 py-2">
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      disabled={locked}
-                      title={lockedTitle}
-                      className="input num w-28 py-1.5 text-right disabled:bg-gray-50 disabled:text-gray-500"
-                      value={l.unitPrice}
-                      onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })}
-                    />
-                  </td>
-                  <td className="px-2 py-2">
-                    <select disabled={locked} title={lockedTitle} className="input w-20 py-1.5 disabled:bg-gray-50 disabled:text-gray-500" value={l.vatRate} onChange={(e) => setLine(i, { vatRate: Number(e.target.value) })}>
-                      {VAT_RATES.map((r) => (
-                        <option key={r} value={r}>{r}%</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="num px-2 py-2 text-right font-medium">{fmtMoney(l.quantity * l.unitPrice, draft.currency)}</td>
-                  <td className="pr-3">
-                    <button
-                      className="rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{l.unit}</TableCell>
+                  <TableCell className="text-right">
+                    {lockedHint(
+                      <Input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        disabled={locked}
+                        className="num w-28 text-right"
+                        value={l.unitPrice}
+                        onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })}
+                      />,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {lockedHint(
+                      <Select value={String(l.vatRate)} onValueChange={(v) => setLine(i, { vatRate: Number(v) })} disabled={locked}>
+                        <SelectTrigger className="w-20">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {VAT_RATES.map((r) => (
+                            <SelectItem key={r} value={String(r)}>
+                              {r}%
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>,
+                    )}
+                  </TableCell>
+                  <TableCell className="num text-right font-medium">{fmtMoney(l.quantity * l.unitPrice, draft.currency)}</TableCell>
+                  <TableCell className="pr-3">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       aria-label="Remove line"
                       onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}
                     >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      <Trash2 />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+        <div className="border-t px-4 py-2.5">
+          <Button variant="ghost" className="text-primary hover:text-primary" onClick={addLine}>
+            <Plus /> Add line
+          </Button>
         </div>
-        <div className="px-5 py-3">
-          <button
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-700"
-            onClick={() =>
-              setDraft({
-                ...draft,
-                lines: [
-                  ...draft.lines,
-                  master?.items[0]
-                    ? {
-                        itemCode: master.items[0].code,
-                        description: master.items[0].name,
-                        quantity: 1,
-                        unit: master.items[0].unit,
-                        unitPrice: master.items[0].price,
-                        vatRate: master.items[0].vatRate,
-                      }
-                    : { itemCode: "", description: "New item", quantity: 1, unit: "pc", unitPrice: 0, vatRate: 18 },
-                ],
-              })
-            }
-          >
-            <Plus className="size-4" /> Add line
-          </button>
-        </div>
-      </div>
+      </Card>
 
       <div className="space-y-5">
-        <div className="card p-5">
-          <h3 className="mb-3 font-semibold text-gray-900">Totals</h3>
-          {locked && (
-            <p className="mb-3 rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-600">
-              Prices and VAT come from Numera&apos;s price list. Numera recalculates the final amounts when the draft is created.
-            </p>
-          )}
-          <dl className="num space-y-2 text-sm">
-            <Row label="Net amount" value={fmtMoney(net, draft.currency)} />
-            {vatByRate.map((v) => (
-              <Row key={v.rate} label={`VAT ${v.rate}%`} value={fmtMoney(v.amount, draft.currency)} />
-            ))}
-            <div className="border-t border-line pt-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Totals</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {locked && (
+              <Alert>
+                <Info />
+                <AlertDescription className="text-xs">
+                  Prices and VAT come from Numera&apos;s price list. Numera recalculates the final amounts when the draft is created.
+                </AlertDescription>
+              </Alert>
+            )}
+            <dl className="num space-y-2">
+              <Row label="Net amount" value={fmtMoney(net, draft.currency)} />
+              {vatByRate.map((v) => (
+                <Row key={v.rate} label={`VAT ${v.rate}%`} value={fmtMoney(v.amount, draft.currency)} />
+              ))}
+              <Separator />
               <Row label="Total including tax" value={fmtMoney(net + vat, draft.currency)} strong />
-            </div>
-          </dl>
-        </div>
+            </dl>
+          </CardContent>
+        </Card>
 
-        <div className="card p-5">
-          <div className="mb-2 flex items-center justify-between text-sm">
-            <span className="font-semibold text-gray-900">AI confidence</span>
-            <span className="num font-medium">{Math.round(draft.confidence * 100)}%</span>
-          </div>
-          <div className="h-2 rounded-full bg-gray-100">
-            <div
-              className={`h-2 rounded-full ${draft.confidence >= 0.85 ? "bg-emerald-500" : draft.confidence >= 0.6 ? "bg-amber-500" : "bg-red-500"}`}
-              style={{ width: `${draft.confidence * 100}%` }}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">AI confidence</CardTitle>
+            <CardAction className="num font-medium">{confidence}%</CardAction>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Progress
+              value={confidence}
+              className={cn(
+                "h-2",
+                confidence >= 85
+                  ? "*:data-[slot=progress-indicator]:bg-emerald-500"
+                  : confidence >= 60
+                    ? "*:data-[slot=progress-indicator]:bg-amber-500"
+                    : "*:data-[slot=progress-indicator]:bg-red-500",
+              )}
             />
-          </div>
-          {draft.warnings?.map((w) => (
-            <p key={w} className="mt-3 flex gap-2 text-sm text-amber-700">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {w}
-            </p>
-          ))}
-        </div>
+            {draft.warnings?.map((w) => (
+              <Alert key={w} className="border-amber-200 bg-amber-50 text-amber-800">
+                <AlertTriangle />
+                <AlertDescription className="text-amber-800">{w}</AlertDescription>
+              </Alert>
+            ))}
+          </CardContent>
+        </Card>
 
         <div className="flex gap-3">
-          <button className="btn btn-primary flex-1" disabled={busy || draft.lines.length === 0} onClick={() => onApprove(draft)}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+          <Button size="lg" className="flex-1" disabled={busy || draft.lines.length === 0} onClick={() => onApprove(draft)}>
+            {busy ? <Loader2 className="animate-spin" /> : <Check />}
             {L.approve}
-          </button>
-          <button className="btn btn-ghost" disabled={busy} onClick={onReject}>
-            <X className="size-4" /> Discard
-          </button>
+          </Button>
+          <Button size="lg" variant="outline" disabled={busy} onClick={onReject}>
+            <X /> Discard
+          </Button>
         </div>
       </div>
     </div>
   );
 }
 
-function Field({ label, className = "", children }: { label: string; className?: string; children: React.ReactNode }) {
-  return (
-    <label className={`block ${className}`}>
-      <span className="mb-1.5 block text-sm text-gray-500">{label}</span>
-      {children}
-    </label>
-  );
-}
-
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={`flex justify-between ${strong ? "font-semibold text-gray-900" : "text-gray-600"}`}>
+    <div className={cn("flex justify-between", strong ? "font-semibold text-foreground" : "text-muted-foreground")}>
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>

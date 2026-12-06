@@ -3,6 +3,7 @@ import { ArrowRight, FileText, Mic, Truck, Upload, Clock, CheckCircle2, Trending
 import { Suspense } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Dashboard, DashboardSkeleton } from "@/components/dashboard/Dashboard";
+import { Card } from "@/components/ui/card";
 
 const automations = [
   {
@@ -43,7 +44,7 @@ export default function Home() {
         </Suspense>
       </div>
 
-      <div className="card mt-5 p-6">
+      <Card className="gap-0 mt-5 p-6">
         <h3 className="font-semibold text-gray-900">How the AI automations work</h3>
         <ol className="mt-4 grid gap-4 text-sm text-gray-600 md:grid-cols-4">
           {[
@@ -61,7 +62,7 @@ export default function Home() {
             </li>
           ))}
         </ol>
-      </div>
+      </Card>
     </>
   );
 }

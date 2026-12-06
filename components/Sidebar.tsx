@@ -19,8 +19,13 @@ import {
   Warehouse,
   type LucideIcon,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-type CountKey = "quotations" | "invoices" | "creditNotes" | "purchaseOrders" | "goodsReceipts" | "suppliers" | "customers" | "items";
+type CountKey = "quotations" | "salesOrders" | "invoices" | "creditNotes" | "purchaseOrders" | "goodsReceipts" | "suppliers" | "customers" | "items";
 
 interface SubItem {
   label: string;
@@ -47,7 +52,7 @@ const SECTIONS: Section[] = [
       { label: "Sales Process" },
       { label: "Customers", count: "customers" },
       { label: "Quotations", href: "/sales/quotations", count: "quotations" },
-      { label: "Outbound Orders" },
+      { label: "Inbound Orders", href: "/sales/inbound-orders", count: "salesOrders" },
       { label: "Outbound Deliveries" },
       { label: "Invoicing", href: "/sales/invoicing", count: "invoices" },
       { label: "Credit Notes", count: "creditNotes" },
@@ -59,7 +64,7 @@ const SECTIONS: Section[] = [
     icon: Package,
     items: [
       { label: "Purchase Process" },
-      { label: "Inbound Orders", count: "purchaseOrders" },
+      { label: "Outbound Orders", href: "/purchasing/outbound-orders", count: "purchaseOrders" },
       { label: "Inbound Deliveries", count: "goodsReceipts" },
       { label: "Inbound Invoices" },
       { label: "Supplier Management", count: "suppliers" },
@@ -117,79 +122,83 @@ export function Sidebar() {
     });
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 flex-col border-r border-line bg-[#fafafa] md:flex">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4">
+    <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 flex-col border-r bg-sidebar md:flex">
+      <div className="flex items-center justify-between border-b px-5 py-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           <Image src="/numera-mark.png" alt="" width={32} height={32} className="size-8 shrink-0 rounded-lg" priority />
           <span className="min-w-0">
-            <span className="block text-[15px] font-semibold leading-tight tracking-tight text-gray-900">numera</span>
-            {nav.company && <span className="block truncate text-xs text-gray-500">{nav.company}</span>}
+            <span className="block text-[15px] font-semibold leading-tight tracking-tight text-foreground">numera</span>
+            {nav.company && <span className="block truncate text-xs text-muted-foreground">{nav.company}</span>}
           </span>
         </Link>
-        <PanelLeft className="size-5 shrink-0 text-gray-400" aria-hidden />
+        <PanelLeft className="size-5 shrink-0 text-muted-foreground" aria-hidden />
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4 text-[15px]">
-        {SECTIONS.map((section) => {
-          const Icon = section.icon;
-          const expanded = open.has(section.label);
-          const current = section.label === activeSection;
-          return (
-            <div key={section.label}>
-              <button
-                type="button"
-                onClick={() => toggle(section.label)}
-                aria-expanded={expanded}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                  current ? "bg-[#efeefb] text-brand-600" : "text-gray-900 hover:bg-gray-100"
-                }`}
-              >
-                <Icon className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
-                <span className="flex-1 font-medium">{section.label}</span>
-                <ChevronRight
-                  className={`size-4 shrink-0 transition-transform duration-200 ${expanded ? "rotate-90" : ""} ${current ? "text-brand-600" : "text-gray-700"}`}
-                  aria-hidden
-                />
-              </button>
+      <ScrollArea className="min-h-0 flex-1">
+        <nav className="space-y-1 px-3 py-4 text-[15px]">
+          {SECTIONS.map((section) => {
+            const Icon = section.icon;
+            const expanded = open.has(section.label);
+            const current = section.label === activeSection;
+            return (
+              <Collapsible key={section.label} open={expanded} onOpenChange={() => toggle(section.label)}>
+                <CollapsibleTrigger
+                  className={cn(
+                    "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
+                    current ? "bg-accent text-primary" : "text-foreground hover:bg-muted",
+                  )}
+                >
+                  <Icon className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
+                  <span className="flex-1 font-medium">{section.label}</span>
+                  <ChevronRight
+                    className={cn("size-4 shrink-0 transition-transform duration-200", expanded && "rotate-90", current ? "text-primary" : "text-muted-foreground")}
+                    aria-hidden
+                  />
+                </CollapsibleTrigger>
 
-              <div className={`grid transition-[grid-template-rows] duration-200 ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-                <ul className="ml-[22px] overflow-hidden border-l border-line pl-3 text-sm">
-                  {section.items.map((item) => {
-                    const active = isActive(item.href, pathname);
-                    const count = item.count ? nav.counts[item.count] : undefined;
-                    const content = (
-                      <>
-                        <span className="flex-1 truncate">{item.label}</span>
-                        {count !== undefined && (
-                          <span className="num rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600">{count}</span>
-                        )}
-                      </>
-                    );
-                    const base = "flex items-center gap-2 rounded-lg px-3 py-2 my-0.5";
-                    return (
-                      <li key={item.label}>
-                        {item.href ? (
-                          <Link
-                            href={item.href}
-                            tabIndex={expanded ? 0 : -1}
-                            className={`${base} ${active ? "bg-white font-medium text-brand-700 shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}
-                          >
-                            {content}
-                          </Link>
-                        ) : (
-                          <span className={`${base} cursor-default text-gray-500`} title="Not part of this demo">
-                            {content}
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </div>
-          );
-        })}
-      </nav>
+                <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+                  <ul className="ml-[22px] border-l pl-3 text-sm">
+                    {section.items.map((item) => {
+                      const active = isActive(item.href, pathname);
+                      const count = item.count ? nav.counts[item.count] : undefined;
+                      const content = (
+                        <>
+                          <span className="flex-1 truncate">{item.label}</span>
+                          {count !== undefined && (
+                            <Badge variant="secondary" className="num h-5 px-1.5 text-[11px] font-medium">
+                              {count}
+                            </Badge>
+                          )}
+                        </>
+                      );
+                      const base = "my-0.5 flex items-center gap-2 rounded-lg px-3 py-2";
+                      return (
+                        <li key={item.label}>
+                          {item.href ? (
+                            <Link
+                              href={item.href}
+                              className={cn(base, active ? "bg-card font-medium text-primary shadow-sm" : "text-foreground/80 hover:bg-muted")}
+                            >
+                              {content}
+                            </Link>
+                          ) : (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span className={cn(base, "cursor-default text-muted-foreground")}>{content}</span>
+                              </TooltipTrigger>
+                              <TooltipContent side="right">Not part of this demo</TooltipContent>
+                            </Tooltip>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </CollapsibleContent>
+              </Collapsible>
+            );
+          })}
+        </nav>
+      </ScrollArea>
     </aside>
   );
 }

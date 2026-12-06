@@ -3,8 +3,9 @@
 import "server-only";
 import { loadSnapshot, type Doc } from "./stockAnalysis";
 
-export type DocKind = "invoice" | "quotation";
-const SNAP_KEY = { invoice: "salesInvoices", quotation: "salesQuotations" } as const;
+export type DocKind = "invoice" | "quotation" | "salesOrder" | "purchaseOrder";
+export const DOC_KINDS: DocKind[] = ["invoice", "quotation", "salesOrder", "purchaseOrder"];
+const SNAP_KEY = { invoice: "salesInvoices", quotation: "salesQuotations", salesOrder: "salesOrders", purchaseOrder: "purchaseOrders" } as const;
 
 export interface InvoiceSummary {
   id: string;
@@ -67,9 +68,9 @@ function summary(d: FullDoc): InvoiceSummary {
   return {
     id: d.id,
     number: d.number ?? "—",
-    customer: d.customer?.name.trim() ?? "—",
+    customer: (d.customer ?? d.supplier)?.name.trim() ?? "—",
     date: d.documentDate,
-    dueDate: d.dueDate ?? "",
+    dueDate: d.dueDate ?? d.requestedDeliveryDate ?? "",
     validUntil: d.validUntil ?? undefined,
     status: d.status ?? "",
     paymentStatus: d.paymentStatus ?? "",
@@ -109,8 +110,8 @@ function detail(d: FullDoc, customerTax?: string | null): InvoiceDetail {
 
 export async function getInvoicingData(kind: DocKind = "invoice") {
   const snap = await loadSnapshot();
-  if (!snap || (kind === "quotation" && !snap.docs[SNAP_KEY.quotation as keyof typeof snap.docs])) {
-    if (kind === "quotation") return { company: exampleCompany, invoices: [], defaultId: null, live: false };
+  if (!snap || (kind !== "invoice" && !snap.docs[SNAP_KEY[kind] as keyof typeof snap.docs])) {
+    if (kind !== "invoice") return { company: exampleCompany, invoices: [], defaultId: null, live: false };
     const ex = exampleInvoice();
     return { company: exampleCompany, invoices: [ex as InvoiceSummary], defaultId: ex.id, live: false };
   }
@@ -134,7 +135,7 @@ export async function getInvoice(id: string, kind: DocKind = "invoice"): Promise
   if (!snap) return id === EXAMPLE_ID ? exampleInvoice() : null;
   const d = snap.docs[SNAP_KEY[kind] as keyof typeof snap.docs]?.[id] as FullDoc | undefined;
   if (!d) return null;
-  const cust = snap.customers?.find((c) => c.id === d.customer?.id);
+  const cust = snap.customers?.find((c) => c.id === (d.customer ?? d.supplier)?.id);
   return detail(d, cust?.taxNumber);
 }
 

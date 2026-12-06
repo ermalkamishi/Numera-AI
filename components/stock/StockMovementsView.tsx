@@ -8,7 +8,6 @@ import {
   BadgePercent,
   Clock,
   Flame,
-  Loader2,
   PackageX,
   RefreshCw,
   ShieldCheck,
@@ -21,6 +20,13 @@ import type { ApiMeta, StockPeriod, StockRecommendations, SupplierScore } from "
 import type { StockMovement } from "@/lib/stockAnalysis";
 import { ModeBadge } from "@/components/PageHeader";
 import { fmtMoney, fmtNum } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const PERIODS: { id: StockPeriod; label: string }[] = [
   { id: "last_month", label: "Last month" },
@@ -71,12 +77,11 @@ export function StockMovementsView({ movements }: { movements: StockMovement[] |
   return (
     <div className="space-y-5">
       {/* Automation header */}
-      <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center gap-4 px-5 py-4">
-          
+      <Card className="gap-0 py-0">
+        <CardContent className="flex flex-wrap items-center gap-4 py-4">
           <div className="min-w-0 flex-1">
-            <p className="font-medium text-gray-900">Stock &amp; supplier recommendations</p>
-            <p className="text-sm text-gray-500">
+            <p className="font-medium text-foreground">Stock &amp; supplier recommendations</p>
+            <p className="text-sm text-muted-foreground">
               {loading
                 ? "Analysing sales, stock and supplier history…"
                 : data
@@ -84,26 +89,35 @@ export function StockMovementsView({ movements }: { movements: StockMovement[] |
                   : "Could not run the analysis."}
             </p>
           </div>
-          <div className="inline-flex rounded-lg border border-line p-0.5">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={period}
+            onValueChange={(v) => v && setPeriod(v as StockPeriod)}
+            disabled={loading}
+          >
             {PERIODS.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setPeriod(p.id)}
-                disabled={loading}
-                className={`rounded-md px-3 py-1.5 text-sm ${period === p.id ? "bg-gray-100 font-medium text-gray-900" : "text-gray-500 hover:text-gray-800"}`}
-              >
+              <ToggleGroupItem key={p.id} value={p.id} className="px-3">
                 {p.label}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
           <ModeBadge mode={meta?.mode} note={meta?.note} />
-          <button className="btn btn-ghost" onClick={run} disabled={loading} aria-label="Run again">
-            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
+          <Button variant="outline" size="icon" onClick={run} disabled={loading} aria-label="Run again">
+            <RefreshCw className={cn(loading && "animate-spin")} />
+          </Button>
+        </CardContent>
+        {data && <p className="border-t border-primary/15 bg-accent/60 px-4 py-3 text-sm leading-relaxed text-foreground">{data.summary}</p>}
+        {error && <p className="border-t border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</p>}
+      </Card>
+
+      {!data && loading && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-[118px] rounded-xl bg-card" />
+          ))}
         </div>
-        {data && <p className="border-t border-brand-100 bg-brand-50/60 px-5 py-3 text-sm leading-relaxed text-gray-700">{data.summary}</p>}
-        {error && <p className="border-t border-red-100 bg-red-50 px-5 py-3 text-sm text-red-700">{error}</p>}
-      </div>
+      )}
 
       {data && (
         <>
@@ -173,7 +187,9 @@ export function StockMovementsView({ movements }: { movements: StockMovement[] |
                       </td>
                       <td className="px-3 py-3">{sup?.name ?? "—"}</td>
                       <td className="px-5 py-3">
-                        <span className={`rounded-md px-2 py-0.5 text-xs font-medium capitalize ${priorityStyle[r.priority]}`}>{r.priority}</span>
+                        <Badge variant="outline" className={cn("rounded-md border-transparent capitalize", priorityStyle[r.priority])}>
+                          {r.priority}
+                        </Badge>
                       </td>
                     </tr>
                   );
@@ -218,9 +234,11 @@ export function StockMovementsView({ movements }: { movements: StockMovement[] |
                 </tbody>
               </table>
             </Section>
-            <div className="card p-5">
-              <h3 className="mb-4 font-semibold text-gray-900">Revenue by product</h3>
-              <div className="h-72">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Revenue by product</CardTitle>
+              </CardHeader>
+              <CardContent className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.topSellers} layout="vertical" margin={{ left: 8, right: 16 }}>
                     <CartesianGrid horizontal={false} stroke="#eef0f3" strokeDasharray="3 3" />
@@ -230,8 +248,8 @@ export function StockMovementsView({ movements }: { movements: StockMovement[] |
                     <Bar dataKey="revenue" name="Revenue" fill="#5148e5" radius={[0, 4, 4, 0]} barSize={16} />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           </div>
 
           {/* 3. Cheaper suppliers */}
@@ -280,7 +298,9 @@ export function StockMovementsView({ movements }: { movements: StockMovement[] |
                         })}
                       </td>
                       <td className="px-5 py-3 text-right">
-                        <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">{fmtNum(p.savingPct, 0)}%</span>
+                        <Badge variant="outline" className="rounded-md border-transparent bg-emerald-50 font-semibold text-emerald-700">
+                          {fmtNum(p.savingPct, 0)}%
+                        </Badge>
                       </td>
                     </tr>
                   );
@@ -346,22 +366,22 @@ export function StockMovementsView({ movements }: { movements: StockMovement[] |
 
 function Section({ icon: Icon, title, note, children }: { icon: typeof Tag; title: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="card overflow-hidden">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-4">
-        <h3 className="flex items-center gap-2 font-semibold text-gray-900">
-          <Icon className="size-4 text-brand-600" /> {title}
-        </h3>
-        {note && <span className="text-xs text-gray-500">{note}</span>}
-      </div>
+    <Card className="gap-0 py-0">
+      <CardHeader className="border-b py-4">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Icon className="size-4 text-primary" /> {title}
+        </CardTitle>
+        {note && <CardDescription className="text-xs">{note}</CardDescription>}
+      </CardHeader>
       <div className="overflow-x-auto">{children}</div>
-    </section>
+    </Card>
   );
 }
 
 function Empty({ cols, text }: { cols: number; text: string }) {
   return (
     <tr>
-      <td colSpan={cols} className="px-5 py-8 text-center text-gray-500">
+      <td colSpan={cols} className="px-5 py-8 text-center text-muted-foreground">
         {text}
       </td>
     </tr>
@@ -372,62 +392,60 @@ const tones = {
   red: "bg-red-50 text-red-600",
   amber: "bg-amber-50 text-amber-600",
   emerald: "bg-emerald-50 text-emerald-600",
-  brand: "bg-brand-50 text-brand-600",
+  brand: "bg-accent text-primary",
 };
 
 function Kpi({ icon: Icon, tone, title, value, children }: { icon: typeof Tag; tone: keyof typeof tones; title: string; value: string; children?: React.ReactNode }) {
   return (
-    <div className="card p-5">
-      <div className="mb-3 flex items-center gap-2 text-sm text-gray-500">
-        <span className={`grid size-8 place-items-center rounded-lg ${tones[tone]}`}>
-          <Icon className="size-4" />
-        </span>
-        {title}
-      </div>
-      <p className="truncate text-xl font-semibold text-gray-900">{value}</p>
-      <p className="mt-1 truncate text-xs text-gray-500">{children}</p>
-    </div>
+    <Card>
+      <CardContent>
+        <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
+          <span className={cn("grid size-8 place-items-center rounded-lg", tones[tone])}>
+            <Icon className="size-4" />
+          </span>
+          {title}
+        </div>
+        <p className="truncate text-xl font-semibold text-foreground">{value}</p>
+        <p className="mt-1 truncate text-xs text-muted-foreground">{children}</p>
+      </CardContent>
+    </Card>
   );
 }
 
 function SupplierCard({ s, best }: { s: SupplierScore; best: boolean }) {
   return (
-    <div className={`card relative p-5 ${best ? "border-brand-500 ring-2 ring-brand-100" : ""}`}>
+    <Card className={cn("relative overflow-visible", best && "ring-2 ring-primary")}>
       {best && (
-        <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-medium text-white">
-          <Award className="size-3.5" /> Best overall
-        </span>
+        <Badge className="absolute -top-2.5 right-4">
+          <Award /> Best overall
+        </Badge>
       )}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate font-semibold text-gray-900">{s.name}</p>
-          <p className="text-xs text-gray-500">
-            {[s.city, s.receipts !== undefined && `${s.receipts} deliveries`].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        <span className="num text-2xl font-semibold text-brand-700">{s.overallScore}</span>
-      </div>
-      <div className="mt-4 space-y-2.5">
+      <CardHeader>
+        <CardTitle className="truncate">{s.name}</CardTitle>
+        <CardDescription className="text-xs">
+          {[s.city, s.receipts !== undefined && `${s.receipts} deliveries`].filter(Boolean).join(" · ")}
+        </CardDescription>
+        <CardAction className="num text-2xl font-semibold text-primary">{s.overallScore}</CardAction>
+      </CardHeader>
+      <CardContent className="space-y-2.5">
         <Score icon={Tag} label="Price" value={s.priceScore} />
         <Score icon={Clock} label="Delivery" value={s.deliveryScore} />
         <Score icon={ShieldCheck} label="Reliability" value={s.reliabilityScore} />
-      </div>
-      <div className="num mt-4 flex justify-between border-t border-line pt-3 text-xs text-gray-600">
-        <span>Lead time {s.avgLeadTimeDays === null ? "n/a" : `${s.avgLeadTimeDays} d`}</span>
-        <span>On time {s.onTimeRate === null ? "n/a" : `${Math.round(s.onTimeRate * 100)}%`}</span>
-      </div>
-    </div>
+        <div className="num flex justify-between border-t pt-3 text-xs text-muted-foreground">
+          <span>Lead time {s.avgLeadTimeDays === null ? "n/a" : `${s.avgLeadTimeDays} d`}</span>
+          <span>On time {s.onTimeRate === null ? "n/a" : `${Math.round(s.onTimeRate * 100)}%`}</span>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
 function Score({ icon: Icon, label, value }: { icon: typeof Tag; label: string; value: number }) {
   return (
     <div className="flex items-center gap-2 text-sm">
-      <Icon className="size-4 text-gray-400" />
-      <span className="w-20 text-gray-600">{label}</span>
-      <div className="h-1.5 flex-1 rounded-full bg-gray-100">
-        <div className="h-1.5 rounded-full bg-brand-500" style={{ width: `${value}%` }} />
-      </div>
+      <Icon className="size-4 text-muted-foreground" />
+      <span className="w-20 text-muted-foreground">{label}</span>
+      <Progress value={value} className="h-1.5 flex-1" />
       <span className="num w-8 text-right font-medium">{value}</span>
     </div>
   );

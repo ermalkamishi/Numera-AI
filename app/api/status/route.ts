@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { NUMERA_ENDPOINTS, isNumeraConfigured, numeraFetch } from "@/lib/numera";
 import { N8N } from "@/lib/n8n";
+import { isFlowOpsConfigured } from "@/lib/flowops/server";
 
 // Health check: which integrations are configured, and whether Numera answers.
 // Never returns secrets.
@@ -26,6 +27,7 @@ export async function GET() {
     numeraError,
     company,
     scopes,
+    flowops: isFlowOpsConfigured(),
     n8nInvoice: Boolean(N8N.invoice),
     n8nStock: Boolean(N8N.stock),
   });

@@ -128,7 +128,6 @@ export const listCustomers = () => numeraList<NumeraCustomer>(NUMERA_ENDPOINTS.c
 export const createDraftInvoice = (draft: DraftInvoice) => createDraftDocument("invoice", draft);
 
 /** Creates a sales quotation in Numera as a DRAFT; `draft.dueDate` is the offer's "valid until" date. */
-export const createDraftQuotation = (draft: DraftInvoice) => createDraftDocument("quotation", draft);
 
 async function createDraftDocument(kind: "invoice" | "quotation", draft: DraftInvoice) {
   const customer = draft.customer.id ? { id: draft.customer.id } : { code: draft.customer.code };
