@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "node scripts/sync-numera.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "sync:numera": "node --env-file=.env.local scripts/sync-numera.mjs"
