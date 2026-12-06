@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, CircleAlert, Lock, Plus, RefreshCw, RotateCw, Trash2, TrendingDown, TriangleAlert } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { ArrowLeft, CircleAlert, PackageCheck, Plus, RefreshCw, RotateCw, Trash2, TrendingDown, TriangleAlert } from "lucide-react";
 import { fmtMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { applyItem, emptyLine, isOpen, localProblems, nextLineNo, type Target, type TrackedIssue } from "@/lib/flowops/formLogic";
-import { DOC_TYPES, isPurchase, type CheaperOption, type FlowOpsForm, type FormLine, type Lookups, type PurchaseOrderSuggestion } from "@/lib/flowops/types";
+import { DOC_TYPES, isPurchase, type CheaperOption, type FlowOpsForm, type FormLine, type Lookups, type OrderedFromCheaper, type PurchaseOrderSuggestion } from "@/lib/flowops/types";
 import { Combobox } from "@/components/Combobox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +42,7 @@ export function FormEditor({
   version,
   warnings,
   cheaper,
+  ordered = [],
   suggestions,
   onOpenSuggestion,
   banner,
@@ -62,6 +64,8 @@ export function FormEditor({
   version: number;
   warnings: string[];
   cheaper: CheaperOption[];
+  /** Products already ordered from a cheaper supplier (quotations / sales orders keep the line and show this). */
+  ordered?: OrderedFromCheaper[];
   suggestions: PurchaseOrderSuggestion[];
   onOpenSuggestion: (s: PurchaseOrderSuggestion) => void;
   banner: Banner | null;
@@ -82,16 +86,25 @@ export function FormEditor({
   const local = localProblems(form);
   const at = (target: Target): Msgs => {
     const here = open.filter((t) => sameTarget(t.target, target));
-    const errors = here.filter((t) => t.issue.severity === "error").map((t) => t.issue.message);
-    const own = local.filter((p) => sameTarget(p.target, target)).map((p) => p.message);
-    return { errors: errors.length ? errors : own, warnings: here.filter((t) => t.issue.severity === "warning").map((t) => t.issue.message) };
+    const uniq = (a: string[]) => [...new Set(a)]; // the same message can arrive from more than one submit
+    const errors = uniq(here.filter((t) => t.issue.severity === "error").map((t) => t.issue.message));
+    const own = uniq(local.filter((p) => sameTarget(p.target, target)).map((p) => p.message));
+    return { errors: errors.length ? errors : own, warnings: uniq(here.filter((t) => t.issue.severity === "warning").map((t) => t.issue.message)) };
   };
-  const bannerErrors = [
+  const bannerErrors = [...new Set([
     ...open.filter((t) => t.target.kind === "banner" && t.issue.severity === "error").map((t) => t.issue.message),
     ...local.filter((p) => p.target.kind === "banner" && !open.some((t) => t.issue.code === "NO_LINES")).map((p) => p.message),
-  ];
+  ])];
   const yellow = [...new Set([...warnings, ...open.filter((t) => t.issue.severity === "warning").map((t) => t.issue.message)])];
-  const blockers = local.length + open.filter((t) => t.issue.severity === "error").length;
+  // Only problems the site can check itself lock Submit (missing customer, product, quantity, price).
+  // Errors from Numera stay visible on their cells, but the user can always fix them and submit again.
+  const blockers = local.length;
+
+  // a Submit error appears at the top of the form: bring it into view, wherever the user scrolled to
+  const bannerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (banner) bannerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [banner]);
 
   // ---- edits ----
   const set = (patch: Partial<FlowOpsForm>) => onChange({ ...form, ...patch });
@@ -130,6 +143,7 @@ export function FormEditor({
         </CardHeader>
 
         <CardContent className="space-y-5 py-5">
+          <div ref={bannerRef} className="scroll-mt-24" />
           {banner && (
             <Alert variant="destructive" className="border-destructive/30 bg-destructive/5">
               <CircleAlert />
@@ -137,8 +151,8 @@ export function FormEditor({
               <AlertDescription>
                 {banner.lines.length > 0 && (
                   <ul className="list-disc pl-4">
-                    {banner.lines.map((l) => (
-                      <li key={l}>{l}</li>
+                    {banner.lines.map((l, i) => (
+                      <li key={`b${i}-${l}`}>{l}</li>
                     ))}
                   </ul>
                 )}
@@ -156,8 +170,8 @@ export function FormEditor({
               <AlertTitle>Fix before submitting</AlertTitle>
               <AlertDescription>
                 <ul className="list-disc pl-4">
-                  {bannerErrors.map((m) => (
-                    <li key={m}>{m}</li>
+                  {bannerErrors.map((m, i) => (
+                    <li key={`m${i}-${m}`}>{m}</li>
                   ))}
                 </ul>
               </AlertDescription>
@@ -169,8 +183,8 @@ export function FormEditor({
               <AlertTitle>Check these</AlertTitle>
               <AlertDescription className="text-amber-800">
                 <ul className="list-disc pl-4">
-                  {yellow.map((m) => (
-                    <li key={m}>{m}</li>
+                  {yellow.map((m, i) => (
+                    <li key={`m${i}-${m}`}>{m}</li>
                   ))}
                 </ul>
               </AlertDescription>
@@ -260,6 +274,7 @@ export function FormEditor({
                   const tax = at({ kind: "line", lineNo: l.lineNo, column: "taxRate" });
                   const unit = at({ kind: "line", lineNo: l.lineNo, column: "unit" });
                   const offer = cheaper.find((o) => o.lineNo === l.lineNo && o.itemCode === l.itemCode);
+                  const done = ordered.find((o) => o.lineNo === l.lineNo && o.itemCode === l.itemCode);
                   const units = l.allowedUnits?.length ? l.allowedUnits : l.unit ? [l.unit] : [];
                   const onDoc = l.descriptionOnDocument && l.descriptionOnDocument.toLowerCase() !== (l.itemName ?? "").toLowerCase() ? l.descriptionOnDocument : null;
                   return (
@@ -289,6 +304,12 @@ export function FormEditor({
                               </TooltipTrigger>
                               <TooltipContent className="max-w-sm">{offer.message}</TooltipContent>
                             </Tooltip>
+                          )}
+                          {done && (
+                            <Badge className="border-transparent bg-sky-50 text-sky-700">
+                              <PackageCheck /> Ordered from {done.supplier.name}
+                              {done.numeraNumber ? ` · PO ${done.numeraNumber}` : ""}
+                            </Badge>
                           )}
                         </div>
                         <FieldMsgs msgs={item} />
@@ -326,40 +347,50 @@ export function FormEditor({
                         <FieldMsgs msgs={unit} />
                       </TableCell>
                       <TableCell className="text-right">
-                        {purchase ? (
+                        {/* Prices are always editable. On sales documents Numera normally prices lines from its own
+                            price list, so a changed sales price is sent as an override (overridePrice). */}
                           <Input
                             type="number"
                             min={0}
                             step="any"
                             inputMode="decimal"
                             value={l.unitPrice ?? ""}
-                            placeholder="Numera fills it"
-                            onChange={(e) => setLine(l.lineNo, { unitPrice: e.target.value === "" ? null : Number(e.target.value) })}
+                            placeholder={purchase ? "Numera fills it" : "Enter price"}
+                            onChange={(e) => {
+                              const v = e.target.value === "" ? null : Number(e.target.value);
+                              if (purchase) return setLine(l.lineNo, { unitPrice: v });
+                              // sales: remember Numera's price the first time, so typing it back undoes the override
+                              const list = l.listPrice !== undefined ? l.listPrice : l.priceSource === "numera_price_list" ? l.unitPrice : null;
+                              const isList = list != null && v === list;
+                              setLine(l.lineNo, { unitPrice: v, listPrice: list, overridePrice: !isList && v != null, priceSource: isList ? "numera_price_list" : "manual" });
+                            }}
                             className={cn("num text-right", cellTone(price))}
                             aria-label={`Price, line ${i + 1}`}
                           />
-                        ) : (
+                        {!purchase && l.listPrice != null && l.unitPrice !== l.listPrice && (
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <p className={cn("num flex h-9 cursor-default items-center justify-end gap-1.5 text-sm text-foreground", price.warnings.length && "text-amber-700")}>
-                                <Lock className="size-3 text-muted-foreground" />
-                                {l.unitPrice != null ? fmtMoney(l.unitPrice, cur) : "—"}
-                              </p>
+                              <p className="num cursor-default text-xs text-amber-700">Numera price: {fmtMoney(l.listPrice, cur)}</p>
                             </TooltipTrigger>
                             <TooltipContent className="max-w-xs">
-                              Numera prices {meta.noun}s from its own price list; this is an estimate.
-                              {l.priceOnDocument != null && l.priceOnDocument !== l.unitPrice ? ` The document said ${fmtMoney(l.priceOnDocument, cur)}.` : ""}
+                              You changed Numera&apos;s price. Numera accepts a different price only if FlowOps has the price-override permission;
+                              otherwise Submit shows an error on this cell.
                             </TooltipContent>
                           </Tooltip>
                         )}
                         {!purchase && l.priceOnDocument != null && l.priceOnDocument !== l.unitPrice && (
                           <p className="num text-xs text-muted-foreground">document: {fmtMoney(l.priceOnDocument, cur)}</p>
                         )}
-                        <FieldMsgs msgs={purchase ? price : { errors: price.errors, warnings: [] }} />
+                        <FieldMsgs msgs={price} />
                       </TableCell>
                       <TableCell>
-                        {purchase ? (
-                          <Select value={l.taxRate != null ? String(l.taxRate) : undefined} onValueChange={(v) => setLine(l.lineNo, { taxRate: Number(v) })}>
+                        <Select value={l.taxRate != null ? String(l.taxRate) : undefined} onValueChange={(v) => {
+                            const rate = Number(v);
+                            if (purchase) return setLine(l.lineNo, { taxRate: rate });
+                            // sales: remember the product's VAT the first time, so choosing it again undoes the override
+                            const list = l.listTaxRate !== undefined ? l.listTaxRate : l.taxRate;
+                            setLine(l.lineNo, { taxRate: rate, listTaxRate: list, overrideTax: list != null && rate !== list });
+                          }}>
                             <SelectTrigger className={cn("w-full", cellTone(tax))} aria-label={`VAT, line ${i + 1}`}>
                               <SelectValue placeholder="VAT" />
                             </SelectTrigger>
@@ -371,9 +402,7 @@ export function FormEditor({
                               ))}
                             </SelectContent>
                           </Select>
-                        ) : (
-                          <p className="num flex h-9 items-center text-sm text-foreground">{l.taxRate != null ? `${l.taxRate}%` : "—"}</p>
-                        )}
+                        {!purchase && l.overrideTax && l.listTaxRate != null && <p className="num text-xs text-amber-700">Numera VAT: {l.listTaxRate}%</p>}
                         <FieldMsgs msgs={tax} />
                       </TableCell>
                       <TableCell className="num pt-4 text-right font-medium text-foreground">{fmtMoney(l.amountExclTax ?? 0, cur)}</TableCell>
@@ -462,13 +491,13 @@ function FieldMsgs({ msgs }: { msgs: Msgs }) {
   if (!msgs.errors.length && !msgs.warnings.length) return null;
   return (
     <div className="mt-1 space-y-0.5 text-xs">
-      {msgs.errors.map((m) => (
-        <p key={m} className="text-destructive">
+      {msgs.errors.map((m, i) => (
+        <p key={`e${i}-${m}`} className="text-destructive">
           {m}
         </p>
       ))}
-      {msgs.warnings.map((m) => (
-        <p key={m} className="text-amber-700">
+      {msgs.warnings.map((m, i) => (
+        <p key={`w${i}-${m}`} className="text-amber-700">
           {m}
         </p>
       ))}

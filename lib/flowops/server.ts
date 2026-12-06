@@ -14,6 +14,7 @@ export const FLOWOPS_ROUTES = {
   "emails/fill": { method: "POST", timeoutMs: 130_000 },
   submit: { method: "POST", timeoutMs: 45_000 },
   "forms/dismiss": { method: "POST", timeoutMs: 30_000 },
+  "forms/ordered": { method: "POST", timeoutMs: 30_000 },
   forms: { method: "GET", timeoutMs: 30_000 },
   emails: { method: "GET", timeoutMs: 30_000 },
   lookups: { method: "GET", timeoutMs: 30_000 },

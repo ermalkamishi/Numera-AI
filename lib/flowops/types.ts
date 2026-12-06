@@ -4,7 +4,7 @@
 
 export type DocType = "quotation" | "sales_order" | "purchase_order";
 export type PartyKind = "customer" | "supplier";
-export type PriceSource = "document" | "numera_price_list" | "numera_purchase_price" | "last_supplier_invoice" | null;
+export type PriceSource = "document" | "numera_price_list" | "numera_purchase_price" | "last_supplier_invoice" | "manual" | null;
 
 export const DOC_TYPES: Record<DocType, { label: string; noun: string; partyKind: PartyKind }> = {
   quotation: { label: "Sales quotation", noun: "quotation", partyKind: "customer" },
@@ -37,6 +37,12 @@ export interface FormLine {
   priceSource?: PriceSource;
   priceOnDocument?: number | null;
   overridePrice?: boolean;
+  /** The Numera price-list price, kept once the user edits a sales price (to tell a real change from a revert). */
+  listPrice?: number | null;
+  /** The product's VAT before the user changed it (to tell a real change from a revert). */
+  listTaxRate?: number | null;
+  /** Sales VAT differs from the product's VAT (sent to Numera only then). */
+  overrideTax?: boolean;
   taxRate: number | null;
   amountExclTax?: number | null;
 }
@@ -82,6 +88,21 @@ export interface CheaperOption {
   message: string;
 }
 
+/** A product on this form that was already ordered from a cheaper supplier (kept by n8n on the saved form). */
+export interface OrderedFromCheaper {
+  lineNo: number;
+  itemCode: string;
+  itemName?: string;
+  quantity?: number;
+  unit?: string;
+  supplier: { id: string; name: string };
+  priceMkd?: number;
+  removedFromForm?: boolean;
+  numeraNumber?: string | null;
+  numeraId?: string | null;
+  orderedAt?: string;
+}
+
 export interface PurchaseOrderSuggestion {
   supplier: { id: string; name: string };
   totalSavingMkd: number;
@@ -102,6 +123,7 @@ export interface IntakeResponse {
   issues?: Issue[] | null;
   cheaperOptions?: CheaperOption[];
   purchaseOrderSuggestions?: PurchaseOrderSuggestion[];
+  orderedFromCheaper?: OrderedFromCheaper[];
   error?: string;
 }
 

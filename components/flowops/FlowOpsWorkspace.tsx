@@ -291,6 +291,7 @@ export function FlowOpsWorkspace({
       const { status, data } = await callFlowOps<SubmitResponse>("submit", { json: body, timeoutMs: 60_000 });
       if (status === 200 && data.ok) {
         updateTop((x) => ({ ...x, busy: false }));
+        if (s.origin === "suggestion") recordCheaperOrder(sent.form, data);
         setView({ kind: "done", result: data, session: sent });
         toast.success(data.numera?.number ? `Draft ${data.numera.number} created in Numera` : "Draft created", { description: "Open Numera to confirm it." });
         setSavedKey((k) => k + 1);
@@ -298,11 +299,17 @@ export function FlowOpsWorkspace({
       }
       const err = typeof data.error === "object" ? data.error : undefined;
       const lines = [...(data.problems ?? []), ...(err?.details ?? []), ...(typeof data.error === "string" ? [data.error] : [])];
+      toast.error(status === 200 ? "Numera did not accept it" : "Fix the marked fields first", { description: data.message ?? lines[0] });
       updateTop((x) => ({
         ...x,
         busy: false,
         banner: { title: data.message ?? (status === 200 ? "Numera did not accept it." : "Fix these before submitting."), lines },
-        tracked: [...x.tracked, ...trackIssues(data.issues, undefined, x.form, x.version)],
+        // the newest answer replaces earlier Numera messages for the same cell (no duplicates piling up)
+        tracked: (() => {
+          const fresh = trackIssues(data.issues, undefined, x.form, x.version);
+          const msgs = new Set(fresh.map((t) => t.issue.message));
+          return [...x.tracked.filter((t) => !msgs.has(t.issue.message)), ...fresh];
+        })(),
       }));
     } catch (e) {
       updateTop((x) => ({
@@ -310,6 +317,49 @@ export function FlowOpsWorkspace({
         busy: false,
         banner: { title: "Something went wrong, please try again", lines: e instanceof FlowOpsDown ? [e.message] : [], retry: () => submitRef.current() },
       }));
+    }
+  }
+
+  /** After a cheaper-supplier order is created from a form, update that form (on screen and in n8n):
+   *  - purchase order: the products are bought from the cheaper supplier now, so their rows are removed;
+   *  - quotation / sales order: the customer still wants them, so the rows stay, marked "Ordered from …".
+   *  Either way their cheaper-supplier badges and the suggestion card go away. */
+  function recordCheaperOrder(ordered: FlowOpsForm, created: SubmitResponse) {
+    if (stack.length < 2) return;
+    const parent = stack[stack.length - 2];
+    const supplierId = ordered.party?.id;
+    const codes = new Set(ordered.lines.map((l) => l.itemCode).filter(Boolean));
+    const offers = parent.result?.cheaperOptions ?? [];
+    const hit = offers.filter((o) => o.cheaperSupplier.id === supplierId && codes.has(o.itemCode));
+    if (!hit.length) return;
+    const gone = new Set(hit.map((o) => o.lineNo));
+    const removeRows = parent.form.docType === "purchase_order";
+    const names = hit.map((o) => o.itemName).join(", ");
+    const numeraNumber = created.numera?.number ?? null;
+    const result = parent.result && {
+      ...parent.result,
+      cheaperOptions: offers.filter((o) => !gone.has(o.lineNo)),
+      purchaseOrderSuggestions: (parent.result.purchaseOrderSuggestions ?? []).filter((p) => p.supplier.id !== supplierId),
+      orderedFromCheaper: [
+        ...(parent.result.orderedFromCheaper ?? []),
+        ...hit.map((o) => ({ lineNo: o.lineNo, itemCode: o.itemCode, itemName: o.itemName, quantity: o.quantity, unit: o.unit, supplier: { id: o.cheaperSupplier.id, name: o.cheaperSupplier.name }, priceMkd: o.cheaperSupplier.priceMkd, removedFromForm: removeRows, numeraNumber })),
+      ],
+    };
+    const lines = removeRows ? parent.form.lines.filter((l) => !gone.has(l.lineNo)) : parent.form.lines;
+    setStack((st) => st.map((x) => (x.key === parent.key ? { ...x, form: withTotals({ ...x.form, lines }), result, version: x.version + 1 } : x)));
+    toast.info(removeRows ? `Removed ${names} from ${parent.title}` : `${names} marked as ordered`, {
+      description: `Ordered from ${ordered.party?.name ?? "the cheaper supplier"}${numeraNumber ? ` (draft ${numeraNumber})` : ""}.`,
+    });
+    // the saved form in n8n too, so reopening it later doesn't bring the rows (or the offer) back
+    if (parent.formId != null) {
+      callFlowOps<{ ok?: boolean; error?: string }>("forms/ordered", {
+        json: { parentFormId: parent.formId, form: ordered, numera: { id: created.numera?.id ?? null, number: numeraNumber } },
+      })
+        .then(({ data }) => {
+          if (!data.ok) toast.error("The saved form could not be updated", { description: messageOf(data, "") });
+          setSavedKey((k) => k + 1);
+        })
+        .catch(() => toast.error("The saved form could not be updated"));
     }
   }
 
@@ -558,6 +608,7 @@ export function FlowOpsWorkspace({
           version={current.version}
           warnings={current.result?.warnings ?? []}
           cheaper={current.result?.cheaperOptions ?? []}
+          ordered={current.result?.orderedFromCheaper ?? []}
           suggestions={current.origin === "suggestion" ? [] : (current.result?.purchaseOrderSuggestions ?? [])}
           onOpenSuggestion={openSuggestion}
           banner={current.banner}

@@ -500,6 +500,10 @@ export async function handleDemo(route: string, req: Request): Promise<Response>
       return Response.json(await intake({ docType, text, file, source: label }));
     }
 
+    case "forms/ordered":
+      // demo: nothing is stored, the page already updated itself
+      return Response.json({ ok: true, removedLineNos: [], orderedFromCheaper: [] });
+
     case "submit":
       return submit(await req.json().catch(() => ({})));
   }

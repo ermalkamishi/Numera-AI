@@ -57,8 +57,8 @@ export function applyItem(line: FormLine, item: Lookups["items"][number], form: 
     allowedUnits: units,
     unit: line.unit && units.includes(line.unit) ? line.unit : (units[0] ?? line.unit ?? null),
     // a purchase line keeps a price the user or the document already gave
-    unitPrice: purchase && line.unitPrice ? line.unitPrice : (price ?? null),
-    priceSource: purchase && line.unitPrice ? line.priceSource : price != null ? (purchase ? "numera_purchase_price" : "numera_price_list") : null,
+    unitPrice: purchase && line.unitPrice ? line.unitPrice : price ? price : null,
+    priceSource: purchase && line.unitPrice ? line.priceSource : price ? (purchase ? "numera_purchase_price" : "numera_price_list") : null,
     overridePrice: false,
     taxRate: item.taxRate ?? line.taxRate ?? 18,
   };
@@ -121,6 +121,14 @@ export function isOpen(t: TrackedIssue, form: FlowOpsForm, version: number) {
   }
   const now = valueAt(form, t.target);
   if (now === undefined) return false; // its line was removed
+  // "Numera does not allow changing its price / VAT": fixed as soon as that cell is back to Numera's value
+  if (t.issue.code.includes("OVERRIDE") && t.target.kind === "line") {
+    const lineNo = t.target.lineNo;
+    const line = form.lines.find((l) => l.lineNo === lineNo);
+    if (!line) return false;
+    if (t.target.column === "taxRate") return Boolean(line.overrideTax);
+    return line.listPrice != null && line.unitPrice !== line.listPrice;
+  }
   if (t.issue.severity === "warning") return JSON.stringify(now) === JSON.stringify(t.initial);
   return !filled(now) || JSON.stringify(now) === JSON.stringify(t.initial);
 }
@@ -134,6 +142,9 @@ export function localProblems(form: FlowOpsForm): { target: Target; message: str
   form.lines.forEach((l, i) => {
     if (!l.itemCode && !l.itemId) out.push({ target: { kind: "line", lineNo: l.lineNo, column: "itemCode" }, message: `Line ${i + 1}: pick a product.` });
     if (!l.quantity || l.quantity <= 0) out.push({ target: { kind: "line", lineNo: l.lineNo, column: "quantity" }, message: `Line ${i + 1}: enter a quantity.` });
+    // Numera has no sales price for this product, so it refuses the line unless we send one
+    if (!isPurchase(form.docType) && (l.itemCode || l.itemId) && l.priceSource !== "numera_price_list" && (l.unitPrice == null || l.unitPrice <= 0))
+      out.push({ target: { kind: "line", lineNo: l.lineNo, column: "unitPrice" }, message: `Line ${i + 1}: Numera has no price for this product, enter one.` });
   });
   return out;
 }
