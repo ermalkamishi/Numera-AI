@@ -36,24 +36,24 @@ export function InvoiceDocument({
   const cur = inv.currency;
   return (
     <Card className="gap-0 py-0 overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-6 border-b border-line px-8 py-7">
+      <div className="flex flex-wrap items-start justify-between gap-6 border-b border-line px-4 py-5 sm:px-8 sm:py-7">
         <div>
           <p className="text-lg font-semibold text-gray-900">{company.name}</p>
           <p className="mt-1 text-sm text-gray-500">{company.address}</p>
           {company.taxNumber && <p className="text-sm text-gray-500">Tax no. {company.taxNumber}</p>}
           {(company.email || company.phone) && <p className="text-sm text-gray-500">{[company.email, company.phone].filter(Boolean).join(" · ")}</p>}
         </div>
-        <div className="text-right">
+        <div className="sm:text-right">
           <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{L.title}</p>
           <p className="num text-2xl font-semibold text-gray-900">{inv.number}</p>
-          <div className="mt-2 flex justify-end gap-1.5">
+          <div className="mt-2 flex gap-1.5 sm:justify-end">
             <StatusBadge status={inv.status} />
             {!order && inv.paymentStatus && inv.paymentStatus !== inv.status && <StatusBadge status={inv.paymentStatus} />}
           </div>
         </div>
       </div>
 
-      <div className="grid gap-6 border-b border-line px-8 py-6 text-sm sm:grid-cols-2">
+      <div className="grid gap-6 border-b border-line px-4 sm:px-8 py-6 text-sm sm:grid-cols-2">
         <div>
           <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-gray-500">{L.party}</p>
           <p className="font-medium text-gray-900">{inv.customer}</p>
@@ -80,18 +80,18 @@ export function InvoiceDocument({
         <table className="num w-full min-w-[640px] text-sm">
           <thead>
             <tr className="border-b border-line bg-gray-50/60 text-left text-gray-500">
-              <th className="px-8 py-2.5 font-medium">Item</th>
+              <th className="px-4 sm:px-8 py-2.5 font-medium">Item</th>
               <th className="px-3 py-2.5 text-right font-medium">Qty</th>
               <th className="px-3 py-2.5 text-right font-medium">Unit price</th>
               <th className="px-3 py-2.5 text-right font-medium">Disc.</th>
               <th className="px-3 py-2.5 text-right font-medium">VAT</th>
-              <th className="px-8 py-2.5 text-right font-medium">Amount</th>
+              <th className="px-4 sm:px-8 py-2.5 text-right font-medium">Amount</th>
             </tr>
           </thead>
           <tbody>
             {inv.lines.map((l, i) => (
               <tr key={i} className="border-b border-line last:border-0">
-                <td className="px-8 py-3">
+                <td className="px-4 sm:px-8 py-3">
                   <span className="font-medium text-gray-900">{l.name}</span>
                   <span className="ml-2 text-xs text-gray-500">{l.code}</span>
                   {l.description && <span className="block text-xs text-gray-500">{l.description}</span>}
@@ -102,14 +102,14 @@ export function InvoiceDocument({
                 <td className="px-3 py-3 text-right">{fmtMoney(l.unitPrice, cur)}</td>
                 <td className="px-3 py-3 text-right text-gray-600">{l.discount ? `${fmtNum(l.discount, 0)}%` : "—"}</td>
                 <td className="px-3 py-3 text-right text-gray-600">{l.taxRate}%</td>
-                <td className="px-8 py-3 text-right font-medium">{fmtMoney(l.amountExclTax, cur)}</td>
+                <td className="px-4 sm:px-8 py-3 text-right font-medium">{fmtMoney(l.amountExclTax, cur)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <div className="flex justify-end border-t border-line px-8 py-6">
+      <div className="flex justify-end border-t border-line px-4 sm:px-8 py-6">
         <dl className="num w-full max-w-xs space-y-1.5 text-sm">
           <div className="flex justify-between text-gray-600">
             <dt>Net amount</dt>
@@ -135,7 +135,7 @@ export function InvoiceDocument({
       </div>
 
       {(inv.comment || inv.createdBy) && (
-        <p className="border-t border-line px-8 py-4 text-xs text-gray-500">
+        <p className="border-t border-line px-4 sm:px-8 py-4 text-xs text-gray-500">
           {[inv.comment, inv.createdBy && `Issued by ${inv.createdBy}`].filter(Boolean).join(" · ")}
         </p>
       )}

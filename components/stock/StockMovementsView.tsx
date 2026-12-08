@@ -79,7 +79,7 @@ export function StockMovementsView({ movements }: { movements: StockMovement[] |
       {/* Automation header */}
       <Card className="gap-0 py-0">
         <CardContent className="flex flex-wrap items-center gap-4 py-4">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[16rem] flex-1">
             <p className="font-medium text-foreground">Stock &amp; supplier recommendations</p>
             <p className="text-sm text-muted-foreground">
               {loading
@@ -201,7 +201,7 @@ export function StockMovementsView({ movements }: { movements: StockMovement[] |
           {/* 2. Best sellers */}
           <div className="grid gap-5 xl:grid-cols-[1.3fr_1fr]">
             <Section icon={Flame} title="Selling the most">
-              <table className="num w-full text-sm">
+              <table className="num w-full text-sm whitespace-nowrap">
                 <thead>
                   <tr className="border-b border-line text-left text-gray-500">
                     <th className="px-5 py-2.5 font-medium">Product</th>

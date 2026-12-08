@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Landmark,
   Package,
+  Menu,
   PanelLeft,
   Settings,
   ShoppingCart,
@@ -21,6 +22,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -93,11 +96,64 @@ const SECTIONS: Section[] = [
 
 const isActive = (href: string | undefined, path: string) => Boolean(href) && (href === "/" ? path === "/" : path.startsWith(href!));
 
+type NavInfo = { company: string | null; counts: Partial<Record<CountKey, number>> };
+let navRequest: Promise<NavInfo> | null = null; // one request shared by the sidebar and the mobile menu
+
+function useNavInfo() {
+  const [nav, setNav] = useState<NavInfo>({ company: null, counts: {} });
+  useEffect(() => {
+    navRequest ??= fetch("/api/numera/nav")
+      .then((r) => r.json() as Promise<NavInfo>)
+      .catch(() => ({ company: null, counts: {} }));
+    let alive = true;
+    navRequest.then((n) => alive && setNav(n));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return nav;
+}
+
+/** Desktop: the docs-style sidebar. Below `lg` the same menu opens from the top bar (MobileNav). */
 export function Sidebar() {
+  return (
+    <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 flex-col border-r bg-sidebar lg:flex">
+      <SidebarBody />
+    </aside>
+  );
+}
+
+/** Menu button + slide-out drawer for phones and tablets. */
+export function MobileNav() {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  // close the drawer once a link has navigated
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setOpen(false);
+  }
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" className="-ml-2 text-muted-foreground lg:hidden" aria-label="Open menu">
+          <Menu className="size-5" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="left" className="w-[288px] max-w-[85vw] gap-0 bg-sidebar p-0 sm:max-w-[288px]">
+        <SheetTitle className="sr-only">Menu</SheetTitle>
+        <SheetDescription className="sr-only">Numera sections and pages</SheetDescription>
+        <SidebarBody inSheet />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function SidebarBody({ inSheet }: { inSheet?: boolean }) {
   const pathname = usePathname();
   const activeSection = SECTIONS.find((s) => s.items.some((i) => isActive(i.href, pathname)))?.label;
   const [open, setOpen] = useState<Set<string>>(() => new Set(activeSection ? [activeSection] : []));
-  const [nav, setNav] = useState<{ company: string | null; counts: Partial<Record<CountKey, number>> }>({ company: null, counts: {} });
+  const nav = useNavInfo();
 
   // Open the section of the current page after client-side navigation.
   const [lastActive, setLastActive] = useState(activeSection);
@@ -105,13 +161,6 @@ export function Sidebar() {
     setLastActive(activeSection);
     if (activeSection && !open.has(activeSection)) setOpen(new Set(open).add(activeSection));
   }
-
-  useEffect(() => {
-    fetch("/api/numera/nav")
-      .then((r) => r.json())
-      .then(setNav)
-      .catch(() => {});
-  }, []);
 
   const toggle = (label: string) =>
     setOpen((prev) => {
@@ -122,8 +171,8 @@ export function Sidebar() {
     });
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 flex-col border-r bg-sidebar md:flex">
-      <div className="flex items-center justify-between border-b px-5 py-4">
+    <>
+      <div className={cn("flex items-center justify-between border-b px-5 py-4", inSheet && "pr-12")}>
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           <Image src="/numera-mark.png" alt="" width={32} height={32} className="size-8 shrink-0 rounded-lg" priority />
           <span className="min-w-0">
@@ -131,7 +180,7 @@ export function Sidebar() {
             {nav.company && <span className="block truncate text-xs text-muted-foreground">{nav.company}</span>}
           </span>
         </Link>
-        <PanelLeft className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        {!inSheet && <PanelLeft className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
       </div>
 
       <ScrollArea className="min-h-0 flex-1">
@@ -199,6 +248,6 @@ export function Sidebar() {
           })}
         </nav>
       </ScrollArea>
-    </aside>
+    </>
   );
 }

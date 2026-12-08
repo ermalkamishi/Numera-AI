@@ -9,7 +9,7 @@ export function RevenueChart({ data }: { data: { label: string; current: number;
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} barGap={2}>
         <CartesianGrid vertical={false} stroke="#eef0f3" strokeDasharray="3 3" />
-        <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#6b7280" }} axisLine={false} tickLine={false} interval={0} />
+        <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#6b7280" }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={6} />
         <YAxis tickFormatter={short} tick={{ fontSize: 11, fill: "#6b7280" }} axisLine={false} tickLine={false} width={48} />
         <Tooltip formatter={(v) => fmtMoney(Number(v))} cursor={{ fill: "#f4f4ff" }} />
         <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} />

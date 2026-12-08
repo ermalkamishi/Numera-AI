@@ -88,7 +88,7 @@ export function DocumentList({
       <div className="border-b p-3">
         <Input placeholder="Search number or customer" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
-      <ScrollArea className="h-[640px]">
+      <ScrollArea className="h-[360px] sm:h-[480px] xl:h-[640px]">
         <ul>
           {list.map((d) => (
             <li key={d.id}>
@@ -102,9 +102,9 @@ export function DocumentList({
                 <span className="min-w-0">
                   <span className="num block font-medium text-foreground">{d.number}</span>
                   <span className="block truncate text-muted-foreground">{d.customer}</span>
-                  <span className="num text-xs text-muted-foreground">
-                    {d.date}
-                    {showValidUntil && d.validUntil ? ` · valid until ${d.validUntil}` : ""}
+                  <span className="num block text-xs text-muted-foreground">
+                    <span className="whitespace-nowrap">{d.date}</span>
+                    {showValidUntil && d.validUntil ? <span className="whitespace-nowrap"> · valid until {d.validUntil}</span> : null}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">

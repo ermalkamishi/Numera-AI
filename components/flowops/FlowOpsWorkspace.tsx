@@ -458,14 +458,14 @@ export function FlowOpsWorkspace({
       {view.kind === "home" && (
         <>
           <Card className="gap-0 py-0">
-            <CardHeader className="border-b py-4">
-              <CardTitle className="flex items-center gap-2 text-base">
+            <CardHeader className="border-b py-4 max-sm:flex max-sm:flex-col">
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                 Create with FlowOps
                 <ConnectionBadge live={live} />
               </CardTitle>
               <CardDescription>{copy.intro} You can also drop a file anywhere on this page.</CardDescription>
-              <CardAction>
-                <Button variant="outline" size="lg" onClick={startManual}>
+              <CardAction className="max-sm:mt-2 max-sm:self-stretch">
+                <Button variant="outline" size="lg" className="max-sm:w-full" onClick={startManual}>
                   <PenLine /> Fill in manually
                 </Button>
               </CardAction>
@@ -761,7 +761,7 @@ function SubmitResult({
           </dl>
         </CardContent>
       )}
-      <CardFooter className="flex flex-wrap justify-end gap-2 border-t py-4">
+      <CardFooter className="flex flex-wrap justify-end gap-2 border-t py-4 max-sm:[&>button]:w-full">
         {backTo && (
           <Button variant="outline" size="lg" onClick={onBack}>
             Back to {backTo}

@@ -14,7 +14,6 @@ import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader,
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -115,6 +114,17 @@ export function FormEditor({
   // a party/item the AI matched but the lookups don't list yet still shows by name
   const partyInvalid = form.party.id ? (form.party.name ?? undefined) : (form.party.nameOnDocument ?? undefined);
   const partyMsgs = at({ kind: "party" });
+  const removeLine = (lineNo: number, i: number) => (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={`Remove line ${i + 1}`}
+      onClick={() => set({ lines: form.lines.filter((x) => x.lineNo !== lineNo) })}
+      className="text-muted-foreground hover:text-destructive"
+    >
+      <Trash2 />
+    </Button>
+  );
 
   return (
     <div className="space-y-5">
@@ -252,21 +262,19 @@ export function FormEditor({
           </div>
 
           {/* ---- Lines ---- */}
-          <div className="overflow-x-auto rounded-lg border">
-            <Table className="min-w-[860px]">
-              <TableHeader>
-                <TableRow className="bg-muted/40">
-                  <TableHead className="w-10 pl-4">#</TableHead>
-                  <TableHead>Product</TableHead>
-                  <TableHead className="w-28">Quantity</TableHead>
-                  <TableHead className="w-28">Unit</TableHead>
-                  <TableHead className="w-32 text-right">Price</TableHead>
-                  <TableHead className="w-24">VAT</TableHead>
-                  <TableHead className="w-32 text-right">Line total</TableHead>
-                  <TableHead className="w-10" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+          {/* a table when the form is wide, one card per line when it isn't (phones, tablets, laptops with the sidebar) */}
+          <div className="@container rounded-lg border">
+            <div className={cn("hidden gap-3 border-b bg-muted/40 px-4 py-2.5 text-sm font-medium text-muted-foreground @4xl:grid", LINE_COLS)}>
+              <span>#</span>
+              <span>Product</span>
+              <span>Quantity</span>
+              <span>Unit</span>
+              <span className="text-right">Price</span>
+              <span>VAT</span>
+              <span className="text-right">Line total</span>
+              <span />
+            </div>
+            <div>
                 {form.lines.map((l, i) => {
                   const item = at({ kind: "line", lineNo: l.lineNo, column: "itemCode" });
                   const qty = at({ kind: "line", lineNo: l.lineNo, column: "quantity" });
@@ -278,9 +286,16 @@ export function FormEditor({
                   const units = l.allowedUnits?.length ? l.allowedUnits : l.unit ? [l.unit] : [];
                   const onDoc = l.descriptionOnDocument && l.descriptionOnDocument.toLowerCase() !== (l.itemName ?? "").toLowerCase() ? l.descriptionOnDocument : null;
                   return (
-                    <TableRow key={l.lineNo} className="align-top hover:bg-transparent">
-                      <TableCell className="num pt-4 pl-4 text-muted-foreground">{i + 1}</TableCell>
-                      <TableCell className="whitespace-normal">
+                    <div key={l.lineNo} className={cn("grid grid-cols-2 gap-3 border-b px-4 py-4 last:border-b-0 @4xl:items-start @4xl:py-3", LINE_COLS)}>
+                      <div className="col-span-2 flex items-center justify-between @4xl:col-span-1 @4xl:block @4xl:pt-2">
+                        <span className="num text-sm text-muted-foreground">
+                          <span className="font-medium text-foreground @4xl:hidden">Line </span>
+                          {i + 1}
+                        </span>
+                        <span className="@4xl:hidden">{removeLine(l.lineNo, i)}</span>
+                      </div>
+                      <div className="col-span-2 min-w-0 @4xl:col-span-1">
+                        <CellLabel>Product</CellLabel>
                         <Combobox
                           options={itemOptions}
                           value={l.itemCode ?? ""}
@@ -313,8 +328,9 @@ export function FormEditor({
                           )}
                         </div>
                         <FieldMsgs msgs={item} />
-                      </TableCell>
-                      <TableCell>
+                      </div>
+                      <div>
+                        <CellLabel>Quantity</CellLabel>
                         <Input
                           type="number"
                           min={0}
@@ -326,8 +342,9 @@ export function FormEditor({
                           aria-label={`Quantity, line ${i + 1}`}
                         />
                         <FieldMsgs msgs={qty} />
-                      </TableCell>
-                      <TableCell>
+                      </div>
+                      <div>
+                        <CellLabel>Unit</CellLabel>
                         {units.length > 1 ? (
                           <Select value={l.unit ?? undefined} onValueChange={(v) => setLine(l.lineNo, { unit: v })}>
                             <SelectTrigger className={cn("w-full", cellTone(unit))} aria-label={`Unit, line ${i + 1}`}>
@@ -345,8 +362,9 @@ export function FormEditor({
                           <p className="flex h-9 items-center text-sm text-foreground">{l.unit || "—"}</p>
                         )}
                         <FieldMsgs msgs={unit} />
-                      </TableCell>
-                      <TableCell className="text-right">
+                      </div>
+                      <div className="@4xl:text-right">
+                        <CellLabel>Price</CellLabel>
                         {/* Prices are always editable. On sales documents Numera normally prices lines from its own
                             price list, so a changed sales price is sent as an override (overridePrice). */}
                           <Input
@@ -382,8 +400,9 @@ export function FormEditor({
                           <p className="num text-xs text-muted-foreground">document: {fmtMoney(l.priceOnDocument, cur)}</p>
                         )}
                         <FieldMsgs msgs={price} />
-                      </TableCell>
-                      <TableCell>
+                      </div>
+                      <div>
+                        <CellLabel>VAT</CellLabel>
                         <Select value={l.taxRate != null ? String(l.taxRate) : undefined} onValueChange={(v) => {
                             const rate = Number(v);
                             if (purchase) return setLine(l.lineNo, { taxRate: rate });
@@ -404,24 +423,16 @@ export function FormEditor({
                           </Select>
                         {!purchase && l.overrideTax && l.listTaxRate != null && <p className="num text-xs text-amber-700">Numera VAT: {l.listTaxRate}%</p>}
                         <FieldMsgs msgs={tax} />
-                      </TableCell>
-                      <TableCell className="num pt-4 text-right font-medium text-foreground">{fmtMoney(l.amountExclTax ?? 0, cur)}</TableCell>
-                      <TableCell className="pt-2">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remove line ${i + 1}`}
-                          onClick={() => set({ lines: form.lines.filter((x) => x.lineNo !== l.lineNo) })}
-                          className="text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
+                      </div>
+                      <div className="col-span-2 flex items-baseline justify-between border-t pt-3 @4xl:col-span-1 @4xl:block @4xl:border-t-0 @4xl:pt-2 @4xl:text-right">
+                        <span className="text-sm text-muted-foreground @4xl:hidden">Line total</span>
+                        <span className="num font-medium text-foreground">{fmtMoney(l.amountExclTax ?? 0, cur)}</span>
+                      </div>
+                      <div className="hidden @4xl:block @4xl:pt-0.5">{removeLine(l.lineNo, i)}</div>
+                    </div>
                   );
                 })}
-              </TableBody>
-            </Table>
+            </div>
             <div className="border-t px-3 py-2">
               <Button variant="ghost" size="sm" onClick={() => set({ lines: [...form.lines, emptyLine(nextLineNo(form))] })}>
                 <Plus /> Add line
@@ -450,10 +461,10 @@ export function FormEditor({
               Dismiss form
             </Button>
           )}
-          <span className="ml-auto text-sm text-muted-foreground">
+          <span className="w-full text-sm text-muted-foreground sm:ml-auto sm:w-auto">
             {blockers > 0 ? `Fix ${blockers} ${blockers === 1 ? "problem" : "problems"} to submit` : "Numera gets a draft you confirm there."}
           </span>
-          <Button size="lg" onClick={onSubmit} disabled={busy || blockers > 0}>
+          <Button size="lg" className="w-full sm:w-auto" onClick={onSubmit} disabled={busy || blockers > 0}>
             {busy ? "Creating draft…" : "Create draft in Numera"}
           </Button>
         </CardFooter>
@@ -473,7 +484,7 @@ export function FormEditor({
                 </CardAction>
               </CardHeader>
               <CardFooter>
-                <Button variant="outline" onClick={() => onOpenSuggestion(s)} disabled={busy}>
+                <Button variant="outline" className="h-auto min-h-9 w-full whitespace-normal sm:w-auto" onClick={() => onOpenSuggestion(s)} disabled={busy}>
                   Create quotation to {s.supplier.name}
                 </Button>
               </CardFooter>
@@ -483,6 +494,14 @@ export function FormEditor({
       )}
     </div>
   );
+}
+
+/** Columns of a line when the form is wide enough to show the lines as a table. */
+const LINE_COLS = "@4xl:grid-cols-[1.5rem_minmax(0,1fr)_6.5rem_6rem_8rem_6rem_7.5rem_2.25rem]";
+
+/** A cell's name above its field, only while the lines show as cards. */
+function CellLabel({ children }: { children: string }) {
+  return <span className="mb-1 block text-xs font-medium text-muted-foreground @4xl:hidden">{children}</span>;
 }
 
 const cellTone = (m: Msgs) => cn(m.errors.length ? "border-destructive ring-3 ring-destructive/15" : m.warnings.length ? "border-amber-400" : "");

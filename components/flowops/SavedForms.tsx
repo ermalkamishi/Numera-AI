@@ -116,9 +116,9 @@ export function SavedForms({
                 const refused = f.status === "failed";
                 const needsFixes = !refused && f.result.ok === false;
                 return (
-                  <li key={f.formId} className="flex flex-wrap items-center gap-3 border-b px-6 py-3 text-sm last:border-b-0">
+                  <li key={f.formId} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 text-sm last:border-b-0 sm:px-6">
                     <span className="num w-12 text-muted-foreground">#{f.formId}</span>
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-3.75rem)]">
                       <span className="block truncate font-medium text-foreground">{f.partyName || "Unknown party"}</span>
                       <span className="block truncate text-muted-foreground">
                         {f.source} · {ago(f.updatedAt ?? f.createdAt)}
@@ -127,7 +127,7 @@ export function SavedForms({
                     {refused && <Badge className="border-transparent bg-red-50 text-red-700">Numera refused it</Badge>}
                     {needsFixes && <Badge className="border-transparent bg-red-50 text-red-700">Needs fixes</Badge>}
                     {f.hasCheaperOption && <Badge className="border-transparent bg-emerald-50 text-emerald-700">Cheaper supplier</Badge>}
-                    <Button variant="ghost" size="sm" className={cn("text-muted-foreground", confirming === String(f.formId) && "text-destructive")} onClick={() => dismiss(f)}>
+                    <Button variant="ghost" size="sm" className={cn("text-muted-foreground max-sm:ml-auto", confirming === String(f.formId) && "text-destructive")} onClick={() => dismiss(f)}>
                       {confirming === String(f.formId) ? "Click to confirm" : "Dismiss"}
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => onOpen(f)}>
@@ -176,25 +176,25 @@ export function SavedForms({
                     <li key={key} className="border-b text-sm last:border-b-0">
                       <button
                         type="button"
-                        className="flex w-full flex-wrap items-center gap-3 px-6 py-3 text-left hover:bg-muted/50"
+                        className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-muted/50 sm:px-6"
                         onClick={() => setExpanded(open ? null : key)}
                         aria-expanded={open}
                       >
                         <span className="num w-24 font-medium text-foreground">{number}</span>
-                        <span className="min-w-0 flex-1">
+                        <span className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full">
                           <span className="block truncate font-medium text-foreground">{n?.party || f.partyName || "Unknown party"}</span>
                           <span className="block truncate text-muted-foreground">
                             Form #{f.formId} · {f.source} · sent {ago(f.updatedAt ?? f.createdAt)}
                           </span>
                         </span>
                         <Badge className="border-transparent bg-amber-50 text-amber-700">{n?.status === "DRAFT" || !n?.status ? "Draft" : n.status}</Badge>
-                        <span className="num w-36 text-right font-medium text-foreground">{money(n?.totals?.amountInclTax, n?.currency)}</span>
+                        <span className="num text-right font-medium text-foreground max-sm:ml-auto sm:w-36">{money(n?.totals?.amountInclTax, n?.currency)}</span>
                         <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
                       </button>
                       {open && (
-                        <div className="px-6 pb-4">
+                        <div className="overflow-x-auto px-4 pb-4 sm:px-6">
                           {lines.length ? (
-                            <table className="w-full text-sm">
+                            <table className="w-full min-w-[480px] text-sm">
                               <thead className="text-left text-muted-foreground">
                                 <tr>
                                   <th className="py-1 font-normal">Product</th>

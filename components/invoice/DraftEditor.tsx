@@ -16,10 +16,17 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const VAT_RATES = [18, 10, 5, 0];
+
+/** Columns of a line when the card is wide enough for a table. */
+const LINE_COLS = "@3xl:grid-cols-[minmax(0,1fr)_5.5rem_3.5rem_7.5rem_5.5rem_7.5rem_2.25rem]";
+
+/** A field's name above it, only while the lines show as cards. */
+function MobileLabel({ children }: { children: React.ReactNode }) {
+  return <span className="mb-1 block text-xs font-medium text-muted-foreground @3xl:hidden">{children}</span>;
+}
 
 interface Master {
   customers: { id: string; code: string; name: string; city?: string; taxId?: string }[];
@@ -163,97 +170,103 @@ export function DraftEditor({
           </div>
         </CardContent>
 
-        <Table className="min-w-[760px]">
-          <TableHeader>
-            <TableRow className="bg-muted/50 hover:bg-muted/50">
-              <TableHead className="pl-5">Item</TableHead>
-              <TableHead className="text-right">Qty</TableHead>
-              <TableHead>Unit</TableHead>
-              <TableHead className="text-right">
-                <span className="inline-flex items-center gap-1">
-                  {locked && <Lock className="size-3" />} Unit price
-                </span>
-              </TableHead>
-              <TableHead>VAT</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-              <TableHead className="w-10" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {draft.lines.map((l, i) => {
-              const known = master?.items.some((it) => it.code === l.itemCode);
-              return (
-                <TableRow key={i}>
-                  <TableCell className="min-w-64 pl-5">
-                    {master ? (
-                      <Combobox
-                        options={itemOptions}
-                        value={known ? l.itemCode : ""}
-                        onChange={(code) => pickItem(i, code)}
-                        searchPlaceholder="Search items…"
-                        invalidLabel={known ? undefined : `${l.description || "Choose an item"} (not in Numera)`}
-                      />
-                    ) : (
-                      <Input value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
-                    )}
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{l.itemCode}</span>
-                  </TableCell>
-                  <TableCell>
+        {/* a table when the card is wide, one card per line when it isn't */}
+        <div className="@container border-t">
+          <div className={cn("hidden gap-3 bg-muted/50 px-5 py-2.5 text-sm font-medium text-muted-foreground @3xl:grid", LINE_COLS)}>
+            <span>Item</span>
+            <span className="text-right">Qty</span>
+            <span>Unit</span>
+            <span className="inline-flex items-center justify-end gap-1">
+              {locked && <Lock className="size-3" />} Unit price
+            </span>
+            <span>VAT</span>
+            <span className="text-right">Amount</span>
+            <span />
+          </div>
+          {draft.lines.map((l, i) => {
+            const known = master?.items.some((it) => it.code === l.itemCode);
+            const remove = (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                aria-label="Remove line"
+                onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}
+              >
+                <Trash2 />
+              </Button>
+            );
+            return (
+              <div key={i} className={cn("grid grid-cols-2 gap-3 border-t px-5 py-4 first:border-t-0 @3xl:items-center @3xl:py-3", LINE_COLS)}>
+                <div className="col-span-2 min-w-0 @3xl:col-span-1">
+                  <div className="mb-1 flex items-center justify-between @3xl:hidden">
+                    <span className="text-xs font-medium text-muted-foreground">Item {i + 1}</span>
+                    {remove}
+                  </div>
+                  {master ? (
+                    <Combobox
+                      options={itemOptions}
+                      value={known ? l.itemCode : ""}
+                      onChange={(code) => pickItem(i, code)}
+                      searchPlaceholder="Search items…"
+                      invalidLabel={known ? undefined : `${l.description || "Choose an item"} (not in Numera)`}
+                    />
+                  ) : (
+                    <Input value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
+                  )}
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{l.itemCode}</span>
+                </div>
+                <div>
+                  <MobileLabel>Quantity{l.unit ? ` (${l.unit})` : ""}</MobileLabel>
+                  <Input
+                    type="number"
+                    min={0}
+                    className="num text-right @3xl:ml-auto @3xl:w-20"
+                    value={l.quantity}
+                    onChange={(e) => setLine(i, { quantity: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="hidden text-sm text-muted-foreground @3xl:block">{l.unit}</div>
+                <div className="@3xl:text-right">
+                  <MobileLabel>Unit price</MobileLabel>
+                  {lockedHint(
                     <Input
                       type="number"
                       min={0}
-                      className="num ml-auto w-20 text-right"
-                      value={l.quantity}
-                      onChange={(e) => setLine(i, { quantity: Number(e.target.value) })}
-                    />
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{l.unit}</TableCell>
-                  <TableCell className="text-right">
-                    {lockedHint(
-                      <Input
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        disabled={locked}
-                        className="num w-28 text-right"
-                        value={l.unitPrice}
-                        onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })}
-                      />,
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {lockedHint(
-                      <Select value={String(l.vatRate)} onValueChange={(v) => setLine(i, { vatRate: Number(v) })} disabled={locked}>
-                        <SelectTrigger className="w-20">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {VAT_RATES.map((r) => (
-                            <SelectItem key={r} value={String(r)}>
-                              {r}%
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>,
-                    )}
-                  </TableCell>
-                  <TableCell className="num text-right font-medium">{fmtMoney(l.quantity * l.unitPrice, draft.currency)}</TableCell>
-                  <TableCell className="pr-3">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      aria-label="Remove line"
-                      onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                      step="0.01"
+                      disabled={locked}
+                      className="num text-right @3xl:ml-auto @3xl:w-28"
+                      value={l.unitPrice}
+                      onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })}
+                    />,
+                  )}
+                </div>
+                <div>
+                  <MobileLabel>VAT</MobileLabel>
+                  {lockedHint(
+                    <Select value={String(l.vatRate)} onValueChange={(v) => setLine(i, { vatRate: Number(v) })} disabled={locked}>
+                      <SelectTrigger className="w-full @3xl:w-20">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {VAT_RATES.map((r) => (
+                          <SelectItem key={r} value={String(r)}>
+                            {r}%
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>,
+                  )}
+                </div>
+                <div className="col-span-2 flex items-baseline justify-between border-t pt-3 @3xl:col-span-1 @3xl:block @3xl:border-t-0 @3xl:pt-0 @3xl:text-right">
+                  <span className="text-sm text-muted-foreground @3xl:hidden">Amount</span>
+                  <span className="num font-medium text-foreground">{fmtMoney(l.quantity * l.unitPrice, draft.currency)}</span>
+                </div>
+                <div className="hidden @3xl:block">{remove}</div>
+              </div>
+            );
+          })}
+        </div>
         <div className="border-t px-4 py-2.5">
           <Button variant="ghost" className="text-primary hover:text-primary" onClick={addLine}>
             <Plus /> Add line

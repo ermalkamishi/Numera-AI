@@ -97,7 +97,7 @@ export async function Dashboard() {
       <Card className="gap-0 py-0 overflow-hidden">
         <h3 className="border-b border-line px-5 py-4 font-semibold text-gray-900">Recent outbound invoices</h3>
         <div className="overflow-x-auto">
-          <table className="num w-full min-w-[760px] text-sm">
+          <table className="num w-full min-w-[760px] text-sm whitespace-nowrap">
             <thead>
               <tr className="border-b border-line text-left text-gray-500">
                 <th className="px-5 py-2.5 font-medium">Number</th>
@@ -113,7 +113,7 @@ export async function Dashboard() {
               {d.recentInvoices.map((i) => (
                 <tr key={i.id} className="border-b border-line last:border-0">
                   <td className="px-5 py-2.5 font-medium text-gray-900">{i.number}</td>
-                  <td className="px-3 py-2.5">{i.customer}</td>
+                  <td className="min-w-40 px-3 py-2.5 whitespace-normal">{i.customer}</td>
                   <td className="px-3 py-2.5 text-gray-600">{i.date}</td>
                   <td className="px-3 py-2.5 text-gray-600">{i.dueDate}</td>
                   <td className="px-3 py-2.5">

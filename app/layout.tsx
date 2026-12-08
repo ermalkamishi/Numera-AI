@@ -31,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
             <Topbar />
-            <main className="flex-1 px-6 pb-10 lg:px-8">{children}</main>
+            <main className="min-w-0 flex-1 px-4 pb-10 sm:px-6 lg:px-8">{children}</main>
           </div>
           {/* the demo has no dark mode, so toasts are always light */}
           <Toaster theme="light" position="bottom-right" richColors closeButton />
